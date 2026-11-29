@@ -82,6 +82,23 @@ index 81a9dfd..82a3995 100644
 +endif
 +
  $(eval $(generic-package))
+diff --git a/package/bubblewrap/bubblewrap.mk b/package/bubblewrap/bubblewrap.mk
+--- a/package/bubblewrap/bubblewrap.mk
++++ b/package/bubblewrap/bubblewrap.mk
+@@ -15,11 +15,12 @@ BUBBLEWRAP_CPE_ID_VENDOR = projectatomic
+ 
+ define BUBBLEWRAP_LINUX_CONFIG_FIXUPS
++	$(call KCONFIG_ENABLE_OPT,CONFIG_TIME_NS)
+ 	$(call KCONFIG_ENABLE_OPT,CONFIG_USER_NS)
++	$(call KCONFIG_ENABLE_OPT,CONFIG_RUNFD)
+ endef
+ 
+ BUBBLEWRAP_CONF_OPTS = \
+-	-Dassume_kernel=$(shell echo $(LINUX_VERSION_PROBED) | grep -o '^[0-9]\+\.[0-9]\+\.[0-9]\+') \
+ 	-Dzsh_completion=disabled \
+ 	-Dman=disabled \
+ 	-Dpython=$(HOST_DIR)/bin/python \
+ 	-Dtests=false
 diff --git a/package/dracut/dracut.mk b/package/dracut/dracut.mk
 index e056495..492bd02 100644
 --- a/package/dracut/dracut.mk
@@ -332,19 +349,25 @@ index a737dc0..e2e3d06 100644
  
  $(eval $(autotools-package))
 diff --git a/package/linux-tools/linux-tool-selftests.mk.in b/package/linux-tools/linux-tool-selftests.mk.in
-index 032a71e..4f2252c 100644
 --- a/package/linux-tools/linux-tool-selftests.mk.in
 +++ b/package/linux-tools/linux-tool-selftests.mk.in
-@@ -25,7 +25,8 @@ SELFTESTS_MAKE_FLAGS = \
- 	$(LINUX_MAKE_FLAGS) \
- 	ARCH=$(SELFTESTS_ARCH) \
- 	KHDR_DIR=$(LINUX_DIR)/usr/include \
--	KHDR_INCLUDES="-isystem $(LINUX_DIR)/usr/include"
-+	KHDR_INCLUDES="-isystem $(LINUX_DIR)/usr/include" \
-+	TARGETS=tpm2
+@@ -43,12 +43,14 @@
+ define SELFTESTS_BUILD_CMDS
+ 	$(TARGET_MAKE_ENV) $(MAKE1) -C $(LINUX_DIR) $(SELFTESTS_MAKE_FLAGS) \
+ 		headers_install
+ 	$(TARGET_MAKE_ENV) $(MAKE1) -C $(LINUX_DIR)/tools/testing/selftests \
+-		$(SELFTESTS_MAKE_FLAGS) O=$(LINUX_DIR)/tools/testing/selftests
++		$(SELFTESTS_MAKE_FLAGS) TARGETS=tpm2 \
++		O=$(LINUX_DIR)/tools/testing/selftests
+ endef
  
- LINUX_TOOLS_BIN_ARCH_EXCLUDE += \
- 	/usr/lib/kselftests/tc-testing/
+ define SELFTESTS_INSTALL_TARGET_CMDS
+ 	$(TARGET_MAKE_ENV) $(MAKE1) -C $(LINUX_DIR)/tools/testing/selftests \
+-		$(SELFTESTS_MAKE_FLAGS) O=$(LINUX_DIR)/tools/testing/selftests \
++		$(SELFTESTS_MAKE_FLAGS) TARGETS=tpm2 \
++		O=$(LINUX_DIR)/tools/testing/selftests \
+ 		INSTALL_PATH=$(TARGET_DIR)/usr/lib/kselftests install
+ endef
 diff --git a/package/pkg-cargo.mk b/package/pkg-cargo.mk
 index 47a6353..59a7bb5 100644
 --- a/package/pkg-cargo.mk
@@ -372,6 +395,21 @@ index 47a6353..59a7bb5 100644
  HOST_PKG_CARGO_ENV = \
  	$(PKG_COMMON_CARGO_ENV) \
  	RUSTFLAGS="$(addprefix -C link-args=,$(HOST_LDFLAGS))"
+diff --git a/package/podman/podman.mk b/package/podman/podman.mk
+--- a/package/podman/podman.mk
++++ b/package/podman/podman.mk
+@@ -13,7 +13,11 @@ PODMAN_LICENSE_FILES = LICENSE
+ 
+ PODMAN_DEPENDENCIES = host-pkgconf libgpgme
+ 
++ifneq ($(PODMAN_OVERRIDE_SRCDIR),)
++PODMAN_GOMOD = go.podman.io/podman/v6
++else
+ PODMAN_GOMOD = github.com/containers/podman/v5
++endif
+ PODMAN_BUILD_TARGETS = cmd/podman
+ PODMAN_TAGS = selinux
+ 
 diff --git a/package/strace/strace.mk b/package/strace/strace.mk
 index 8eadb7e..04c3276 100644
 --- a/package/strace/strace.mk
@@ -387,6 +425,23 @@ index 8eadb7e..04c3276 100644
  ifeq ($(BR2_PACKAGE_LIBUNWIND),y)
  STRACE_DEPENDENCIES += libunwind
  STRACE_CONF_OPTS += --with-libunwind
+diff --git a/package/systemd/systemd.mk b/package/systemd/systemd.mk
+--- a/package/systemd/systemd.mk
++++ b/package/systemd/systemd.mk
+@@ -1064,5 +1064,13 @@ define HOST_SYSTEMD_FIX_RPATH
+ endef
+ HOST_SYSTEMD_POST_INSTALL_HOOKS += HOST_SYSTEMD_FIX_RPATH
+ 
++ifneq ($(SYSTEMD_OVERRIDE_SRCDIR),)
++SYSTEMD_CONF_OPTS += \
++	-Dexperimental=enabled \
++	-Drust=disabled
++HOST_SYSTEMD_CONF_OPTS += \
++	-Drust=disabled
++endif
++
+ $(eval $(meson-package))
+ $(eval $(host-meson-package))
 diff --git a/support/download/git b/support/download/git
 index fdc0060..fa9d65a 100755
 --- a/support/download/git
