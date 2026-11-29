@@ -13,6 +13,16 @@ SHELL := bash
 TPMDD_VERSION			?= 2026.11
 SOURCE_DATE_EPOCH		?= 1735689600
 
+# Runfd
+TPMDD_RUNFD_LINUX_URL		?= https://git.kernel.org/pub/scm/linux/kernel/git/jarkko/linux-tpmdd.git
+TPMDD_RUNFD_LINUX_REF		?= runfd
+TPMDD_RUNFD_SYSTEMD_URL		?= https://github.com/jarkkojs/systemd.git
+TPMDD_RUNFD_SYSTEMD_REF		?= main
+TPMDD_RUNFD_BUBBLEWRAP_URL	?= https://github.com/jarkkojs/bubblewrap.git
+TPMDD_RUNFD_BUBBLEWRAP_REF	?= main
+TPMDD_RUNFD_PODMAN_URL		?= https://github.com/jarkkojs/podman.git
+TPMDD_RUNFD_PODMAN_REF		?= main
+
 # Directories
 OUTPUT_DIR			?= build
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
@@ -77,6 +87,10 @@ export BUILDROOT_JOBS BUILDROOT_SRC_DIR BUILDROOT_DL_DIR
 export BUILDROOT_TARBALL BUILDROOT_HASH BUILDROOT_PATCH
 export BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 export SDK_INSTALL_DIR SDK_INSTALL_STAMP CCACHE_DIR
+export TPMDD_RUNFD_LINUX_URL TPMDD_RUNFD_LINUX_REF
+export TPMDD_RUNFD_SYSTEMD_URL TPMDD_RUNFD_SYSTEMD_REF
+export TPMDD_RUNFD_BUBBLEWRAP_URL TPMDD_RUNFD_BUBBLEWRAP_REF
+export TPMDD_RUNFD_PODMAN_URL TPMDD_RUNFD_PODMAN_REF
 
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
@@ -86,7 +100,7 @@ define require_artifact
   fi
 endef
 
-.PHONY: default help list download sdk clean-sdk configure build burn ssh clean lint
+.PHONY: default help list download sdk clean-sdk configure build runfd burn ssh clean lint
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z_-]+:[^#]*##/{printf "  make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -96,7 +110,7 @@ default: help
 $(BUILDROOT_TARBALL):
 	./scripts/download.sh "$(BUILDROOT_URL)" "$(BUILDROOT_HASH)" "$@"
 
-ifneq ($(filter configure build burn ssh,$(MAKECMDGOALS)),)
+ifneq ($(filter configure build runfd burn ssh,$(MAKECMDGOALS)),)
   ifndef BOARD
     $(error BOARD is required, e.g.: make build BOARD=tpmdd_amd64)
   endif
@@ -123,6 +137,9 @@ configure: $(BUILDROOT_TARBALL) $(SDK_INSTALL_STAMP) ## Force <BOARD> configurat
 
 build: $(BUILDROOT_TARBALL) $(SDK_INSTALL_STAMP) ## Incrementally build <BOARD> (FORCE=1 to run again)
 	./scripts/buildroot-board.sh build
+
+runfd: $(BUILDROOT_TARBALL) $(SDK_INSTALL_STAMP) ## Build <BOARD> with runfd support and ucells
+	./scripts/buildroot-board.sh runfd
 
 ssh: ## Open an SSH session to <BOARD>
 	$(call require_artifact,$(BOARD_DIR)/images/ssh_config)

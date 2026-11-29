@@ -5,16 +5,16 @@
 set -euo pipefail
 
 case "${1:-}" in
-  configure|build)
+  configure|build|runfd)
     command=$1
     ;;
   *)
-    echo "usage: $0 <configure|build>" >&2
+    echo "usage: $0 <configure|build|runfd>" >&2
     exit 1
     ;;
 esac
 if (($# != 1)); then
-  echo "usage: $0 <configure|build>" >&2
+  echo "usage: $0 <configure|build|runfd>" >&2
   exit 1
 fi
 
@@ -62,6 +62,11 @@ make_args=(
   BR2_CCACHE=y
 )
 
+export TPMDD_RUNFD_IMAGE=n
+if [[ "${command}" == runfd ]]; then
+  TPMDD_RUNFD_IMAGE=y
+fi
+
 configure_args=(
   key
   --path "br2-external/configs/${BOARD}_defconfig"
@@ -74,6 +79,7 @@ configure_args=(
   --value "sdk=${SDK_INSTALL_DIR}"
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
+  --value "runfd=${TPMDD_RUNFD_IMAGE}"
 )
 while IFS= read -r -d '' path; do
   configure_args+=(--path "${path}")
@@ -88,7 +94,16 @@ if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/config
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
 
-[[ "${command}" == build ]] || exit 0
+if [[ "${command}" == runfd ]]; then
+  runfd_dir="${BOARD_DIR}/runfd"
+  ./scripts/runfd-sync.sh "${runfd_dir}"
+  export LINUX_OVERRIDE_SRCDIR="${runfd_dir}/linux"
+  export SYSTEMD_OVERRIDE_SRCDIR="${runfd_dir}/systemd"
+  export BUBBLEWRAP_OVERRIDE_SRCDIR="${runfd_dir}/bubblewrap"
+  export PODMAN_OVERRIDE_SRCDIR="${runfd_dir}/podman"
+fi
+
+[[ "${command}" == build || "${command}" == runfd ]] || exit 0
 
 export TARGET_DIR="${BOARD_DIR}/target" BR2_EXTERNAL_TPMDD_PATH="${PWD}/br2-external"
 

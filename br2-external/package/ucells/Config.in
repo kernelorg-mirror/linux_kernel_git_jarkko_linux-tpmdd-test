@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) Opinsys Oy 2026
+
+config BR2_TPMDD_RUNFD_IMAGE
+	string
+	option env="TPMDD_RUNFD_IMAGE"
+
+config BR2_PACKAGE_UCELLS
+	bool
+	default y if BR2_TPMDD_RUNFD_IMAGE = "y"
+	depends on BR2_x86_64 || BR2_aarch64
+	depends on BR2_PACKAGE_LINUX_TOOLS_SELFTESTS
+	select BR2_PACKAGE_LIBBPF

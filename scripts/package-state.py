@@ -418,7 +418,11 @@ class PackageCollector:
             path = base / path
         path = Path(os.path.normpath(path))
         resolved = path.resolve()
-        if resolved.is_relative_to(board) and not resolved.is_relative_to(source):
+        if (
+            resolved.is_relative_to(board)
+            and not resolved.is_relative_to(source)
+            and not (allow_external and resolved.is_relative_to(board / "runfd"))
+        ):
             raise ValueError(f"configured data input points into build output: {path}")
         if not allow_external and not (
             resolved.is_relative_to(external) or resolved.is_relative_to(source)

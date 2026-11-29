@@ -22,6 +22,20 @@ make build BOARD=tpmdd_amd64
 make build BOARD=tpmdd_arm64
 ```
 
+The runfd image target syncs the `runfd` kernel branch and the `main`
+branches of the systemd, bubblewrap, and Podman forks into
+`build/<BOARD>/runfd/`. Buildroot fetches `ucells` from kernel.org at the
+revision pinned in its package recipe:
+
+```sh
+make runfd BOARD=tpmdd_amd64
+make runfd BOARD=tpmdd_arm64
+```
+
+To test an unpublished kernel branch, set `TPMDD_RUNFD_LINUX_URL` to the
+absolute path to the kernel repository. Building `ucells` requires host
+Clang with BPF support.
+
 After changing Buildroot package options, run `make clean` before rebuilding both
 targets. Incremental builds do not rebuild reverse dependencies and may otherwise
 combine incompatible binaries and libraries.
