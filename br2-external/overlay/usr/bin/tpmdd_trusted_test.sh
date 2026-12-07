@@ -4,6 +4,9 @@
 
 set -e
 
+# Keep the primary available to evict after create-primary closes /dev/tpmrm0.
+TPM2SH_VTPM=$(mktemp -d)
+export TPM2SH_VTPM
 persistent_handle=
 cleanup()
 {
@@ -11,6 +14,7 @@ cleanup()
   if [ -n "$persistent_handle" ]; then
     tpm2sh delete "$persistent_handle" || true
   fi
+  rm -rf "$TPM2SH_VTPM"
   exit "$rc"
 }
 trap cleanup EXIT
