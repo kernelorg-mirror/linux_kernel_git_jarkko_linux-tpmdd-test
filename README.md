@@ -54,7 +54,11 @@ make burn BOARD=tpmdd_amd64 DEVICE=/dev/sdX
 make burn BOARD=tpmdd_arm64 DEVICE=/dev/sdX
 ```
 
-Open a root SSH session with the generated client configuration:
+On live media, log in on a text console as `jarkko` without a password. Use
+`sudo -i` for a root shell; direct root login is disabled. Installations
+continue to use the account provisioned by the installer.
+
+To SSH into the live image as `jarkko` with the generated key:
 
 ```sh
 make ssh BOARD=tpmdd_amd64

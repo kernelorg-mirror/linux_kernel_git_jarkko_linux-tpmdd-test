@@ -4,7 +4,8 @@
 Host tpmdd.local
   HostName localhost
   Port 10022
-  User root
+  User jarkko
+  IdentitiesOnly yes
   StrictHostKeyChecking no
   UserKnownHostsFile /dev/null
   IdentityFile "@IDENTITY_FILE@"
