@@ -1,0 +1,5 @@
+# From https://commondatastorage.googleapis.com/chromium-browser-official/chromium-159.0.8154.58.tar.xz.hashes
+sha256  1d437b9d91bb37dc6fb8b26ceada200d632f9b97df8b58d4227e69609b943d2b  chromium-159.0.8154.58.tar.xz
+# Locally calculated
+sha256  93a64626620085b45dd8da96dea87cd8699ac78188bd2968eb0164a917d86820  rust-toolchain-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz
+sha256  368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b  LICENSE

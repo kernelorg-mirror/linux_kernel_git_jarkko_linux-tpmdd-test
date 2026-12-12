@@ -21,6 +21,7 @@ fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 : "${BOARD:?BOARD is required}"
+: "${CHROMIUM:?CHROMIUM is required}"
 : "${BOARD_DIR:?BOARD_DIR is required}"
 : "${TPMDD_ARCH:?TPMDD_ARCH is required}"
 : "${TPMDD_VERSION:?TPMDD_VERSION is required}"
@@ -75,6 +76,10 @@ configure_args=(
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
 )
+if [[ "${CHROMIUM}" == 1 ]]; then
+  chromium_config=br2-external/board/tpmdd/chromium.config
+  configure_args+=(--path "${chromium_config}")
+fi
 while IFS= read -r -d '' path; do
   configure_args+=(--path "${path}")
 done < <(find br2-external/package -name Config.in \( -type f -o -type l \) -print0 | sort -z)
@@ -84,7 +89,14 @@ if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/config
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
   echo "${BOARD}: applying configuration"
   rm -f "${state_dir}/build.json"
-  make "${make_args[@]}" "${BOARD}_defconfig"
+  if [[ "${CHROMIUM}" == 1 ]]; then
+    defconfig="${state_dir}/chromium_defconfig"
+    cat "br2-external/configs/${BOARD}_defconfig" "${chromium_config}" > "${defconfig}"
+    make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
+    grep -qx 'BR2_PACKAGE_CHROMIUM=y' "${BOARD_DIR}/.config"
+  else
+    make "${make_args[@]}" "${BOARD}_defconfig"
+  fi
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
 

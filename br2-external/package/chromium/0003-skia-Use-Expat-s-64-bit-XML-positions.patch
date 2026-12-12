@@ -1,0 +1,98 @@
+--- /dev/null
++++ b/third_party/skia/src/xml/SkXMLPosition.h
+@@ -0,0 +1,27 @@
++/*
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file.
++ */
++#ifndef SkXMLPosition_DEFINED
++#define SkXMLPosition_DEFINED
++
++#include <cstdint>
++#include <expat.h>
++
++inline uint64_t SkXMLLineNumber(XML_Parser parser) {
++#if XML_MAJOR_VERSION > 2 || (XML_MAJOR_VERSION == 2 && XML_MINOR_VERSION >= 9)
++    return XML_GetCurrentLineNumber64(parser);
++#else
++    return XML_GetCurrentLineNumber(parser);
++#endif
++}
++
++inline uint64_t SkXMLColumnNumber(XML_Parser parser) {
++#if XML_MAJOR_VERSION > 2 || (XML_MAJOR_VERSION == 2 && XML_MINOR_VERSION >= 9)
++    return XML_GetCurrentColumnNumber64(parser);
++#else
++    return XML_GetCurrentColumnNumber(parser);
++#endif
++}
++
++#endif  // SkXMLPosition_DEFINED
+--- a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
+@@ -18,7 +18,9 @@
+ #include "src/core/SkOSFile.h"
+ #include "src/core/SkTSearch.h"
+ #include "src/ports/SkFontMgr_android_parser.h"
++#include "src/xml/SkXMLPosition.h"
+ 
++#include <cinttypes>
+ #include <expat.h>
+ 
+ #include <stdlib.h>
+@@ -139,10 +141,11 @@
+ #define SK_FONTMGR_ANDROID_PARSER_PREFIX "[SkFontMgr Android Parser] "
+ 
+ #define SK_FONTCONFIGPARSER_WARNING(message, ...)                                 \
+-    SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%d:%d: warning: " message "\n", \
++    SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%" PRIu64 ":%" PRIu64             \
++             ": warning: " message "\n",                                         \
+              self->fFilename,                                                     \
+-             (int)XML_GetCurrentLineNumber(self->fParser),                        \
+-             (int)XML_GetCurrentColumnNumber(self->fParser),                      \
++             SkXMLLineNumber(self->fParser),                                      \
++             SkXMLColumnNumber(self->fParser),                                    \
+              ##__VA_ARGS__)
+ 
+ static bool is_whitespace(char c) {
+@@ -761,10 +764,10 @@
+         XML_Status status = XML_ParseBuffer(parser, len, done);
+         if (XML_STATUS_ERROR == status) {
+             XML_Error error = XML_GetErrorCode(parser);
+-            int line = XML_GetCurrentLineNumber(parser);
+-            int column = XML_GetCurrentColumnNumber(parser);
++            uint64_t line = SkXMLLineNumber(parser);
++            uint64_t column = SkXMLColumnNumber(parser);
+             const XML_LChar* errorString = XML_ErrorString(error);
+-            SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%d:%d error %d: %s.\n",
++            SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%" PRIu64 ":%" PRIu64 " error %d: %s.\n",
+                      filename, line, column, error, errorString);
+             return -1;
+         }
+--- a/third_party/skia/src/xml/SkXMLParser.cpp
++++ b/third_party/skia/src/xml/SkXMLParser.cpp
+@@ -16,7 +16,9 @@
+ #include "src/core/SkRandom.h"
+ #include "src/core/SkTime.h"
+ #include "src/core/SkUtils.h"
++#include "src/xml/SkXMLPosition.h"
+ 
++#include <cinttypes>
+ #include <expat.h>
+ 
+ #include <vector>
+@@ -216,10 +218,11 @@
+     if (XML_STATUS_ERROR == status) {
+ #if defined(SK_DEBUG)
+         XML_Error error = XML_GetErrorCode(ctx.fXMLParser);
+-        int line = XML_GetCurrentLineNumber(ctx.fXMLParser);
+-        int column = XML_GetCurrentColumnNumber(ctx.fXMLParser);
++        uint64_t line = SkXMLLineNumber(ctx.fXMLParser);
++        uint64_t column = SkXMLColumnNumber(ctx.fXMLParser);
+         const XML_LChar* errorString = XML_ErrorString(error);
+-        SkDEBUGF("parse error @%d:%d: %d (%s).\n", line, column, error, errorString);
++        SkDEBUGF("parse error @%" PRIu64 ":%" PRIu64 ": %d (%s).\n",
++                 line, column, error, errorString);
+ #endif
+         return false;
+     }

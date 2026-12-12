@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Fullscreen Chromium test session
+After=systemd-logind.service systemd-user-sessions.service
+Wants=systemd-logind.service
+ConditionPathExists=/dev/tty0
+
+[Service]
+User=tpmdd-chromium
+PAMName=tpmdd-chromium
+Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user LIBSEAT_BACKEND=logind
+Environment=XDG_RUNTIME_DIR=/run/tpmdd-chromium
+RuntimeDirectory=tpmdd-chromium
+RuntimeDirectoryMode=0700
+StateDirectory=tpmdd-chromium
+StateDirectoryMode=0700
+TTYPath=/dev/tty1
+StandardInput=tty-fail
+TTYReset=yes
+TTYVHangup=yes
+StandardOutput=journal
+NoNewPrivileges=yes
+ExecStart=/usr/bin/weston --backend=drm --renderer=pixman --config=/usr/share/tpmdd-chromium/weston.ini
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

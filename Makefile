@@ -12,11 +12,17 @@ SHELL := bash
 # Versions
 TPMDD_VERSION			?= 2026.11
 SOURCE_DATE_EPOCH		?= 1735689600
+CHROMIUM			?= 0
+ifneq ($(CHROMIUM),0)
+ifneq ($(CHROMIUM),1)
+$(error CHROMIUM must be 0 or 1)
+endif
+endif
 
 # Directories
 OUTPUT_DIR			?= build
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
-BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(BOARD))
+BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(BOARD)$(if $(filter 1,$(CHROMIUM)),-chromium))
 CACHE_DIR			:= $(HOME)/.cache/tpmdd
 DOWNLOAD_DIR			:= $(CACHE_DIR)/download
 CCACHE_DIR			:= $(CACHE_DIR)/ccache
@@ -72,7 +78,7 @@ SDK_INSTALL_DIR			:= $(call SDK_ROOT,$(SDK_ARCH))
 SDK_INSTALL_STAMP		:= $(SDK_CACHE_DIR)/.stamp/$(SDK_ARCH)/install
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
-export BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION SOURCE_DATE_EPOCH
+export BOARD BOARD_DIR CHROMIUM TPMDD_ARCH TPMDD_VERSION SOURCE_DATE_EPOCH
 export BUILDROOT_JOBS BUILDROOT_SRC_DIR BUILDROOT_DL_DIR
 export BUILDROOT_TARBALL BUILDROOT_HASH BUILDROOT_PATCH
 export BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
@@ -81,7 +87,7 @@ export SDK_INSTALL_DIR SDK_INSTALL_STAMP CCACHE_DIR
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
   @if [ ! -f "$(1)" ]; then
-    echo "error: $(1) not found; run: make build BOARD=$(BOARD)" >&2
+    echo "error: $(1) not found; run: make build BOARD=$(BOARD) CHROMIUM=$(CHROMIUM)" >&2
     exit 2
   fi
 endef

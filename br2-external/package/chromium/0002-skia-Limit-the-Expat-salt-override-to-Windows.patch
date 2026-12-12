@@ -1,0 +1,36 @@
+--- a/third_party/skia/src/xml/SkXMLParser.cpp
++++ b/third_party/skia/src/xml/SkXMLParser.cpp
+@@ -64,6 +64,7 @@
+ 
+ namespace {
+ 
++#if defined(SK_BUILD_FOR_WIN)
+ // Return a random number based on the clock to be consistent
+ // across platforms yet hard to guess and not leaking information.
+ static uint32_t get_hash_salt() {
+@@ -82,6 +83,7 @@
+     }();
+     return s_salt;
+ }
++#endif
+ 
+ const XML_Memory_Handling_Suite sk_XML_alloc = {
+     sk_malloc_throw,
+@@ -173,13 +175,11 @@
+         return false;
+     }
+ 
+-    // Expat calls to rand_s if no salt is set, which is not allowed on Windows.
+-    // https://crbug.com/40088338
+-    // Setting the salt helps prevent DOS with a known hash sequence. Generating a
+-    // random salt once per process oursevles ensures the salt is non-deterministic
+-    // and unguessable, while preventing calls to rand_s inside sandboxed processes
+-    // on Windows.
++#if defined(SK_BUILD_FOR_WIN)
++    // Expat otherwise calls rand_s, which the Windows sandbox blocks.
++    // https://crbug.com/40088338
+     XML_SetHashSalt(ctx.fXMLParser, get_hash_salt());
++#endif
+ 
+     XML_SetUserData(ctx.fXMLParser, &ctx);
+     XML_SetElementHandler(ctx.fXMLParser, start_element_handler, end_element_handler);
