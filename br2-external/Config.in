@@ -13,4 +13,5 @@ source "$BR2_EXTERNAL_TPMDD_PATH/package/chromium/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/keygcbench/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/toolbx/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/tpm2sh/Config.in"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/tpmdd-test/Config.in"
 endmenu
