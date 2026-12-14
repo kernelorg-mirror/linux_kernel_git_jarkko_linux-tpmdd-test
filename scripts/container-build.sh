@@ -32,6 +32,11 @@ run_args=(--env OUTPUT_DIR=/build)
 for var in $(compgen -v TPMDD_); do
   run_args+=(--env "${var}")
 done
+for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH; do
+  if [[ -v "$var" ]]; then
+    run_args+=(--env "$var")
+  fi
+done
 
 "${CONTAINER}" build "${build_args[@]}" .
 
