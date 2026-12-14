@@ -47,21 +47,10 @@ BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(BOARD).patch
 BUILDROOT_PATCH_STAMP		:= $(STAMP_DIR)/$(BUILDROOT_VERSION)/$(BUILDROOT_HASH)/$(BUILDROOT_PATCH_KEY)/patch
 
 # SDK
-# Relocated toolchains stay in the cache. Unpack and O= trees are
-# scratch under OUTPUT_DIR so `make clean` removes them.
-SDK_CONFIG_HASH			:= $(shell sha256sum $(sort $(wildcard sdk/*_defconfig)) | sha256sum | cut -d' ' -f1)
-ifneq ($(.SHELLSTATUS),0)
-$(error failed to hash SDK configurations)
-endif
-SDK_STAMP_KEY			:= $(shell printf '%s\n' '$(BUILDROOT_VERSION)' '$(BUILDROOT_HASH)' '$(SOURCE_DATE_EPOCH)' '$(SDK_CONFIG_HASH)' | sha256sum | cut -d' ' -f1)
-ifneq ($(.SHELLSTATUS),0)
-$(error failed to hash SDK inputs)
-endif
-SDK_DIR				:= $(CACHE_DIR)/sdk
-SDK_CACHE_DIR			:= $(SDK_DIR)/$(BUILDROOT_VERSION)/$(SDK_STAMP_KEY)
-SDK_LOCK			:= $(CACHE_DIR)/.locks/sdk/$(SDK_STAMP_KEY)
-SDK_ROOT			= $(SDK_CACHE_DIR)/$(1)/$(1)-tpmdd-linux-gnu_sdk-buildroot
-SDK_BUILD_DIR			:= $(OUTPUT_DIR_ABS)/sdk/$(BUILDROOT_VERSION)/$(SDK_STAMP_KEY)
+SDK_CACHE_DIR			?= $(HOME)/.cache/buildroot-sdk
+SDK_HOST_CFLAGS			?= -O2
+SDK_BUILDER_ID			?=
+SDK_DIR				:= $(OUTPUT_DIR_ABS)/sdk
 SDK_ARCHS			:= $(patsubst sdk/%_defconfig,%,$(wildcard sdk/*_defconfig))
 BOARDS				:= $(patsubst configs/%_defconfig,%,$(wildcard configs/*_defconfig))
 ifdef BOARD
@@ -69,7 +58,7 @@ ifeq ($(wildcard configs/$(BOARD)_defconfig),)
 $(error unknown BOARD=$(BOARD); see `make list`)
 endif
 SDK_ARCH := $(strip $(if $(filter BR2_x86_64=y,$(file < configs/$(BOARD)_defconfig)),x86_64,\
-	$(if $(filter BR2_aarch64=y BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="aarch64-tpmdd-linux-gnu",$(file < configs/$(BOARD)_defconfig)),aarch64)))
+	$(if $(filter BR2_aarch64=y BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="aarch64-%,$(file < configs/$(BOARD)_defconfig)),aarch64)))
 ifeq ($(SDK_ARCH),)
 $(error configs/$(BOARD)_defconfig must select BR2_x86_64 or BR2_aarch64)
 endif
@@ -79,8 +68,6 @@ SDK_ARCH :=
 TPMDD_ARCH :=
 endif
 
-SDK_INSTALL_DIR			:= $(call SDK_ROOT,$(SDK_ARCH))
-SDK_INSTALL_STAMP		:= $(SDK_CACHE_DIR)/.stamp/$(SDK_ARCH)/install
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
 export BOARD BOARD_DIR CHROMIUM TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
@@ -88,7 +75,8 @@ export SOURCE_DATE_EPOCH
 export BUILDROOT_JOBS BUILDROOT_SRC_DIR BUILDROOT_DL_DIR
 export BUILDROOT_TARBALL BUILDROOT_HASH BUILDROOT_PATCH
 export BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
-export SDK_INSTALL_DIR SDK_INSTALL_STAMP CCACHE_DIR
+export BUILDROOT_VERSION CCACHE_DIR
+export SDK_CACHE_DIR SDK_HOST_CFLAGS SDK_BUILDER_ID SDK_DIR
 
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
@@ -119,22 +107,18 @@ list: ## List available defconfigs
 
 download: $(BUILDROOT_TARBALL) ## Prime the download cache
 
-.PRECIOUS: $(SDK_CACHE_DIR)/.stamp/%/install
-
-sdk-%: $(SDK_CACHE_DIR)/.stamp/%/install ;
+.PHONY: $(addprefix sdk-,$(SDK_ARCHS))
+$(addprefix sdk-,$(SDK_ARCHS)): sdk-%: $(BUILDROOT_TARBALL) sdk/%_defconfig
+	@./scripts/buildroot-sdk.sh "$*"
 
 sdk: $(addprefix sdk-,$(SDK_ARCHS)) ## Build and cache SDK toolchains
-	rm -rf "$(SDK_BUILD_DIR)"
 
-$(SDK_CACHE_DIR)/.stamp/%/install: $(BUILDROOT_TARBALL) sdk/%_defconfig
-	./scripts/buildroot-sdk.sh "$*" "sdk/$*_defconfig" "$(BUILDROOT_TARBALL)" "$(BUILDROOT_HASH)" \
-		"$(SDK_BUILD_DIR)" "$(SDK_CACHE_DIR)" "$(SDK_LOCK)" "$(BUILDROOT_DL_DIR)" "$(SOURCE_DATE_EPOCH)"
-
-configure: $(BUILDROOT_TARBALL) $(SDK_INSTALL_STAMP) ## Force <BOARD> configuration
-	./scripts/buildroot-board.sh configure
-
-build: $(BUILDROOT_TARBALL) $(SDK_INSTALL_STAMP) ## Incrementally build <BOARD> (FORCE=1 to run again)
-	./scripts/buildroot-board.sh build
+configure: ## Force <BOARD> configuration
+build: ## Incrementally build <BOARD> (FORCE=1 to run again)
+configure build: $(BUILDROOT_TARBALL) sdk/$(SDK_ARCH)_defconfig
+	@SDK_INSTALL_DIR=$$(./scripts/buildroot-sdk.sh "$(SDK_ARCH)")
+	export SDK_INSTALL_DIR
+	./scripts/buildroot-board.sh "$@"
 
 ssh: ## Open an SSH session to <BOARD>
 	$(call require_artifact,$(BOARD_DIR)/images/ssh_config)
@@ -147,7 +131,7 @@ burn: ## Write existing image to DEVICE (does not build)
 clean: ## Remove build artifacts
 	rm -rf "$(abspath $(OUTPUT_DIR))"
 
-clean-sdk: ## Remove cached SDK toolchains
+clean-sdk: ## Remove workspace SDKs, keeping shared archives
 	rm -rf "$(SDK_DIR)"
 
 lint: ## Run linters

@@ -35,7 +35,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 : "${BUILDROOT_PATCH_STAMP:?BUILDROOT_PATCH_STAMP is required}"
 : "${BUILDROOT_PATCH_LOCK:?BUILDROOT_PATCH_LOCK is required}"
 : "${SDK_INSTALL_DIR:?SDK_INSTALL_DIR is required}"
-: "${SDK_INSTALL_STAMP:?SDK_INSTALL_STAMP is required}"
+SDK_INSTALL_STAMP="${SDK_INSTALL_DIR}/.archive-sha256"
 : "${CCACHE_DIR:?CCACHE_DIR is required}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH is required}"
 
@@ -60,6 +60,7 @@ make_args=(
   -j"${BUILDROOT_JOBS}" -C "${BUILDROOT_SRC_DIR}"
   O="${BOARD_DIR}" BR2_EXTERNAL="${PWD}/br2-external" BR2_CCACHE_DIR="${CCACHE_DIR}"
   BR2_DL_DIR="${BUILDROOT_DL_DIR}" SDK_INSTALL_DIR="${SDK_INSTALL_DIR}"
+  SDK_ARCHIVE_SHA256="$(<"${SDK_INSTALL_STAMP}")"
   TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${TPMDD_OVERLAY_DIR}"
   TPMDD_LINUX_DIR="${PWD}/linux"
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
@@ -119,7 +120,7 @@ input_args=(
   --path configs
   --path linux
   --path "${TPMDD_OVERLAY_DIR}"
-  --path sdk
+  --path "${SDK_INSTALL_STAMP}"
   --path scripts
   --path buildroot.patch
   --value "source=${BUILDROOT_SRC_DIR}"

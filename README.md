@@ -37,13 +37,46 @@ Artifacts under `build/<BOARD>/images/`:
 - `image.manifest` — imgref/digest metadata
 - `ssh_config` — generated SSH client config
 
+### SDK cache
+
+`make sdk` prepares both toolchains. Use `make sdk-x86_64` or
+`make sdk-aarch64` for one. Board builds select the SDK automatically.
+
+```sh
+export SDK_CACHE_DIR="$HOME/.cache/buildroot-sdk"  # default
+make sdk-x86_64
+make configure BOARD=tpmdd_amd64
+```
+
+Each `v1/<key>/` entry holds `manifest.json`, the original relocatable
+`sdk.tar.gz` and its SHA-256 checksum. The key is the SHA-256 of the manifest.
+Writers lock each key and publish complete entries by rename. Only share a
+cache with trusted builders: the checksum detects damage, not malicious code.
+
+The manifest records the pristine Buildroot version and source digest, the
+resolved SDK configuration, `SOURCE_DATE_EPOCH`, `SDK_HOST_CFLAGS` (default
+`-O2`), the recipe revision and the host platform and tool versions. Changes
+to the board, overlay, other architecture, workspace path or `BUILDROOT_JOBS`
+do not select a different SDK. Set toolchain options in `sdk/*_defconfig`;
+SDK builds do not inherit arbitrary Make overrides.
+
+For cross-machine builds, use the same pinned builder image and set
+`SDK_BUILDER_ID` to its digest. A matching input key alone does not prove
+byte-for-byte reproducibility. Compare archive checksums from clean builds
+at the same build path: Buildroot embeds the original SDK location.
+
+The workspace verifies each archive and relocates it under
+`$(OUTPUT_DIR)/sdk/<key>/`. `make clean-sdk` removes local installations and
+scratch files only. Keep the shared cache outside `OUTPUT_DIR`. To evict an
+entry, remove its `v1/<key>/` directory when no builds are using it.
 ### OCI container
 
 ```sh
 CONTAINER=docker ./scripts/container-build.sh
 ```
 
-Builds every board defconfig; Buildroot downloads/ccache stay in `tpmdd-cache`.
+Builds every board defconfig. Downloads, ccache and SDK archives stay in
+`tpmdd-cache`.
 Export `TPMDD_VERSION` and/or `TPMDD_TARGET_IMGREF` to override the image version
 and target image reference. Unset variables retain their build defaults.
 
