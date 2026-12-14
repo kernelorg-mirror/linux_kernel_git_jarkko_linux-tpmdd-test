@@ -11,7 +11,7 @@ config BR2_PACKAGE_TPM2SH
 	  tpm2sh is a command-line interface for interacting with TPM
 	  2.0 chips directly through /dev/tpm0 or /dev/tpmrm0.
 
-	  https://github.com/jarkkojs/tpm2-library
+	  https://github.com/puavo-org/tpm2-library
 
 comment "tpm2sh needs a toolchain with Rust support"
 	depends on !BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS
