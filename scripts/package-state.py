@@ -491,6 +491,7 @@ class PackageCollector:
                 "BR2_CCACHE_DIR",
                 "BR2_DL_DIR",
                 "TPMDD_VERSION",
+                "TPMDD_OVERLAY_DIR",
             }
         }
         return [*make_args, "-C", str(source), f"O={board}", f"BR2_EXTERNAL={external}"], overrides

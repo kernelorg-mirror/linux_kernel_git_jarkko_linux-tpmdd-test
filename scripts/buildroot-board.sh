@@ -25,6 +25,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 : "${BOARD_DIR:?BOARD_DIR is required}"
 : "${TPMDD_ARCH:?TPMDD_ARCH is required}"
 : "${TPMDD_VERSION:?TPMDD_VERSION is required}"
+: "${TPMDD_OVERLAY_DIR:?TPMDD_OVERLAY_DIR is required}"
 : "${BUILDROOT_JOBS:?BUILDROOT_JOBS is required}"
 : "${BUILDROOT_SRC_DIR:?BUILDROOT_SRC_DIR is required}"
 : "${BUILDROOT_DL_DIR:?BUILDROOT_DL_DIR is required}"
@@ -59,7 +60,8 @@ make_args=(
   -j"${BUILDROOT_JOBS}" -C "${BUILDROOT_SRC_DIR}"
   O="${BOARD_DIR}" BR2_EXTERNAL="${PWD}/br2-external" BR2_CCACHE_DIR="${CCACHE_DIR}"
   BR2_DL_DIR="${BUILDROOT_DL_DIR}" SDK_INSTALL_DIR="${SDK_INSTALL_DIR}"
-  TPMDD_VERSION="${TPMDD_VERSION}" SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
+  TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${TPMDD_OVERLAY_DIR}"
+  SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
   BR2_CCACHE=y
 )
 
@@ -110,6 +112,7 @@ input_args=(
   --exclude '*.pyc'
   --path Makefile
   --path br2-external
+  --path "${TPMDD_OVERLAY_DIR}"
   --path sdk
   --path scripts
   --path buildroot.patch
