@@ -83,9 +83,11 @@ if [[ "${CHROMIUM}" == 1 ]]; then
   chromium_config=br2-external/board/tpmdd/chromium.config
   configure_args+=(--path "${chromium_config}")
 fi
-while IFS= read -r -d '' path; do
-  configure_args+=(--path "${path}")
-done < <(find br2-external/package -name Config.in \( -type f -o -type l \) -print0 | sort -z)
+shopt -s globstar nullglob
+for path in br2-external/package/**/Config.in; do
+  [[ -f "$path" || -L "$path" ]] && configure_args+=(--path "$path")
+done
+shopt -u globstar nullglob
 
 configure_key=$("${state[@]}" "${configure_args[@]}")
 if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/configure.json" \
@@ -126,13 +128,15 @@ input_args=(
   --value "epoch=${SOURCE_DATE_EPOCH}"
 )
 has_override_env=false
+env_names=$(compgen -e | LC_ALL=C sort)
 while IFS= read -r name; do
+  [[ "$name" =~ ^(TPMDD_|BR2_|[A-Za-z0-9_]+_OVERRIDE_SRCDIR$) ]] || continue
   case "${name}" in
     *PASSWORD*|*TOKEN*|*SECRET*) continue ;;
     *_OVERRIDE_SRCDIR) has_override_env=true ;;
   esac
   input_args+=(--value "${name}=${!name}")
-done < <(compgen -e | LC_ALL=C sort | grep -E '^(TPMDD_|BR2_|[A-Za-z0-9_]+_OVERRIDE_SRCDIR$)' || true)
+done <<< "$env_names"
 
 input_key=$("${state[@]}" "${input_args[@]}")
 configuration_key=$("${state[@]}" key --path "${BOARD_DIR}/.config")
