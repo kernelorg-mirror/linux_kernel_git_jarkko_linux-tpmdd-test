@@ -83,7 +83,7 @@ index 81a9dfd..82a3995 100644
 +
  $(eval $(generic-package))
 diff --git a/package/dracut/dracut.mk b/package/dracut/dracut.mk
-index e056495..492bd02 100644
+index fac29de..00be9ff 100644
 --- a/package/dracut/dracut.mk
 +++ b/package/dracut/dracut.mk
 @@ -13,7 +13,9 @@ DRACUT_CPE_ID_VALID = YES
@@ -97,7 +97,7 @@ index e056495..492bd02 100644
  HOST_DRACUT_INSTALL_OPTS = systemdsystemunitdir="" install
  
  ifeq ($(BR2_PACKAGE_HOST_RUSTC),y)
-@@ -43,6 +45,15 @@ define HOST_DRACUT_POST_INSTALL_LIBC_LINKS_MODULE
+@@ -41,6 +43,15 @@ define HOST_DRACUT_POST_INSTALL_LIBC_LINKS_MODULE
  endef
  HOST_DRACUT_POST_INSTALL_HOOKS += HOST_DRACUT_POST_INSTALL_LIBC_LINKS_MODULE
  
@@ -114,23 +114,24 @@ index e056495..492bd02 100644
  # Dracut does not support busybox init (systemd init is assumed to work
  # out of the box, though). It provides a busybox module, that does not
 diff --git a/package/dracut/dracut_wrapper.in b/package/dracut/dracut_wrapper.in
-index 3301285..6eb68ac 100644
+index a2f88b0..c301608 100644
 --- a/package/dracut/dracut_wrapper.in
 +++ b/package/dracut/dracut_wrapper.in
-@@ -41,6 +41,20 @@ export DRACUT_LDD
- export DRACUT_INSTALL="${topdir}/lib/dracut/dracut-install"
+@@ -39,6 +39,21 @@ EOL
+ chmod +x "${DRACUT_LDD}"
+ export DRACUT_LDD
  export DRACUT_LDCONFIG=/bin/true
- export dracutbasedir="${topdir}/lib/dracut"
 +
++host_modules_d="${topdir}/lib/dracut/modules.d"
 +sysroot_modules_d="${sysroot%/}/usr/lib/dracut/modules.d"
 +staged_modules=()
 +if [ -d "${sysroot_modules_d}" ]; then
 +	for moddir in "${sysroot_modules_d}"/[0-9][0-9]*; do
 +		[ -d "${moddir}" ] || continue
 +		name="$(basename "${moddir}")"
-+		if [ ! -e "${dracutbasedir}/modules.d/${name}" ]; then
-+			ln -s "${moddir}" "${dracutbasedir}/modules.d/${name}"
-+			staged_modules+=("${dracutbasedir}/modules.d/${name}")
++		if [ ! -e "${host_modules_d}/${name}" ]; then
++			ln -s "${moddir}" "${host_modules_d}/${name}"
++			staged_modules+=("${host_modules_d}/${name}")
 +		fi
 +	done
 +	trap 'for m in "${staged_modules[@]}"; do rm -f "$m"; done' EXIT
