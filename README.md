@@ -6,7 +6,9 @@ and an OCI bootc image (`rootfs-oci-latest-<arch>-linux.oci-image.tar`).
 ## Project layout
 
 - `br2-external/` — self-contained Buildroot definitions, board assets, packages,
-  patches, and kernel configs.
+  and patches.
+- `configs/` — Buildroot board defconfigs.
+- `linux/` — kernel configs.
 - `overlay/` — default rootfs overlay. Select another one with `OVERLAY=<dir>`.
 - `sdk/` — SDK toolchain defconfigs.
 - `scripts/`, `Makefile`, `buildroot.patch` — workspace build orchestration.

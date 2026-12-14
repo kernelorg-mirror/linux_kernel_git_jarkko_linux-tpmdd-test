@@ -61,13 +61,14 @@ make_args=(
   O="${BOARD_DIR}" BR2_EXTERNAL="${PWD}/br2-external" BR2_CCACHE_DIR="${CCACHE_DIR}"
   BR2_DL_DIR="${BUILDROOT_DL_DIR}" SDK_INSTALL_DIR="${SDK_INSTALL_DIR}"
   TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${TPMDD_OVERLAY_DIR}"
+  TPMDD_LINUX_DIR="${PWD}/linux"
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
   BR2_CCACHE=y
 )
 
 configure_args=(
   key
-  --path "br2-external/configs/${BOARD}_defconfig"
+  --path "configs/${BOARD}_defconfig"
   --path br2-external/Config.in
   --path br2-external/external.desc
   --path "${BUILDROOT_PATCH_STAMP}"
@@ -91,13 +92,14 @@ if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/config
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
   echo "${BOARD}: applying configuration"
   rm -f "${state_dir}/build.json"
+  defconfig="${PWD}/configs/${BOARD}_defconfig"
   if [[ "${CHROMIUM}" == 1 ]]; then
     defconfig="${state_dir}/chromium_defconfig"
-    cat "br2-external/configs/${BOARD}_defconfig" "${chromium_config}" > "${defconfig}"
-    make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
+    cat "configs/${BOARD}_defconfig" "${chromium_config}" > "${defconfig}"
+  fi
+  make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
+  if [[ "${CHROMIUM}" == 1 ]]; then
     grep -qx 'BR2_PACKAGE_CHROMIUM=y' "${BOARD_DIR}/.config"
-  else
-    make "${make_args[@]}" "${BOARD}_defconfig"
   fi
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
@@ -112,6 +114,8 @@ input_args=(
   --exclude '*.pyc'
   --path Makefile
   --path br2-external
+  --path configs
+  --path linux
   --path "${TPMDD_OVERLAY_DIR}"
   --path sdk
   --path scripts

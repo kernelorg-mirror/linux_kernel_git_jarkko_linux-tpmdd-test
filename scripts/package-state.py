@@ -411,6 +411,7 @@ class PackageCollector:
         *,
         board_relative: bool = False,
         allow_external: bool = False,
+        trees: Sequence[Path] = (),
     ) -> Path:
         path = Path(value)
         if not path.is_absolute():
@@ -420,8 +421,8 @@ class PackageCollector:
         resolved = path.resolve()
         if resolved.is_relative_to(board) and not resolved.is_relative_to(source):
             raise ValueError(f"configured data input points into build output: {path}")
-        if not allow_external and not (
-            resolved.is_relative_to(external) or resolved.is_relative_to(source)
+        if not allow_external and not any(
+            resolved.is_relative_to(tree) for tree in (external, source, *trees)
         ):
             raise ValueError(
                 f"unclassified package input outside external/Buildroot trees: {path}"
@@ -452,7 +453,11 @@ class PackageCollector:
 
     @staticmethod
     def make_arguments(
-        make_args: Sequence[str], external: Path, board: Path, source: Path
+        make_args: Sequence[str],
+        external: Path,
+        board: Path,
+        source: Path,
+        linux: Path,
     ) -> tuple[list[str], dict[str, str]]:
         index = 0
         assignments: dict[str, str] = {}
@@ -478,7 +483,11 @@ class PackageCollector:
             else:
                 raise ValueError(f"unsupported metadata make argument: {arg!r}")
             index += 1
-        for name, expected in (("O", board), ("BR2_EXTERNAL", external)):
+        for name, expected in (
+            ("O", board),
+            ("BR2_EXTERNAL", external),
+            ("TPMDD_LINUX_DIR", linux),
+        ):
             if name in assignments and Path(assignments[name]).resolve() != expected:
                 raise ValueError(f"make {name} does not match collector input")
         overrides = {
@@ -492,6 +501,7 @@ class PackageCollector:
                 "BR2_DL_DIR",
                 "TPMDD_VERSION",
                 "TPMDD_OVERLAY_DIR",
+                "TPMDD_LINUX_DIR",
             }
         }
         return [*make_args, "-C", str(source), f"O={board}", f"BR2_EXTERNAL={external}"], overrides
@@ -502,12 +512,15 @@ class PackageCollector:
     ) -> dict[str, Any]:
         root = root.resolve(strict=True)
         external = (root / "br2-external").resolve(strict=True)
+        linux = (root / "linux").resolve(strict=True)
         board = board.resolve(strict=True)
         source = source.resolve(strict=True)
         config = cls.read_config(board / ".config")
         if config.get("BR2_PER_PACKAGE_DIRECTORIES") != "y":
             raise ValueError("safe invalidation requires BR2_PER_PACKAGE_DIRECTORIES=y")
-        arguments, overrides = cls.make_arguments(make_args, external, board, source)
+        arguments, overrides = cls.make_arguments(
+            make_args, external, board, source, linux
+        )
         collector = Path(__file__).resolve().with_name("package-state.mk")
         with tempfile.TemporaryDirectory(prefix="tpmdd-package-state-") as temporary:
             result = subprocess.run(
@@ -644,7 +657,13 @@ class PackageCollector:
             expanded = data["expanded"]
             for field in _DATA_FIELDS:
                 for value in expanded.get(field, "").split():
-                    inputs.append(content(cls.input_path(value, external, board, source)))
+                    inputs.append(
+                        content(
+                            cls.input_path(
+                                value, external, board, source, trees=(linux,)
+                            )
+                        )
+                    )
             override_srcdir = expanded.get("OVERRIDE_SRCDIR", "")
             if override_srcdir:
                 inputs.append(
@@ -683,7 +702,7 @@ class PackageCollector:
                 )
             }
             if name == "linux":
-                inputs.append(content(external / "linux"))
+                inputs.append(content(linux))
                 package_config.update(
                     {
                         symbol: value
