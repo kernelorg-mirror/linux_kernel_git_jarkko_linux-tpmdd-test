@@ -9,6 +9,12 @@ trap 'rm -rf "$workdir"' EXIT
 trap 'exit 1' HUP INT TERM
 cp -a /usr/lib/kselftests/. "$workdir/"
 
+# ctypes.util.find_library() needs the glibc cache to locate liburing-ffi.
+if [ -x "$workdir/tpm2/test_uring.sh" ] &&
+   ! /sbin/ldconfig -p 2>/dev/null | grep -q 'liburing-ffi\.so'; then
+  /sbin/ldconfig -X
+fi
+
 set -- -c tpm2
 
 # CONFIG_TRUSTED_KEYS_TPM predates the TPMKey authPolicy decoder.

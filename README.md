@@ -52,7 +52,8 @@ the build host:
 
 ## Kernel selftests
 
-On the test machine, run the TPM 2.0 smoke, space and asynchronous I/O tests:
+On the test machine, run the TPM 2.0 smoke, space, asynchronous I/O and
+`io_uring` tests:
 
     sudo tpmdd_test.sh
 

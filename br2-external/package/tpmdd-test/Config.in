@@ -1,12 +1,15 @@
 config BR2_PACKAGE_TPMDD_TEST
 	bool "tpmdd-test"
 	depends on BR2_PACKAGE_BUSYBOX_SHOW_OTHERS # selftests
-	depends on BR2_USE_MMU # keyutils, selftests
+	depends on BR2_USE_MMU # keyutils, liburing, selftests
 	depends on !BR2_STATIC_LIBS # keyutils, selftests
-	depends on BR2_TOOLCHAIN_HEADERS_AT_LEAST_3_14 # selftests
+	depends on BR2_TOOLCHAIN_USES_GLIBC # ldconfig
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_4_9 # liburing
+	depends on BR2_TOOLCHAIN_HEADERS_AT_LEAST_5_1 # liburing, selftests
 	depends on BR2_TOOLCHAIN_HAS_SYNC_4 # selftests
 	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS # tpm2sh
 	select BR2_PACKAGE_KEYUTILS
+	select BR2_PACKAGE_LIBURING
 	select BR2_PACKAGE_LINUX_TOOLS_SELFTESTS
 	select BR2_PACKAGE_TPM2SH
 	select BR2_PACKAGE_UTIL_LINUX
