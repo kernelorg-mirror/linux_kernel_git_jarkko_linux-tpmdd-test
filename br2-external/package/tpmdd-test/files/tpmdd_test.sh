@@ -12,7 +12,9 @@ cp -a /usr/lib/kselftests/. "$workdir/"
 set -- -c tpm2
 
 # CONFIG_TRUSTED_KEYS_TPM predates the TPMKey authPolicy decoder.
-if [ -x "$workdir/trusted-keys/validate" ] && [ -c /dev/tpmrm0 ] &&
+if { [ -x "$workdir/trusted-keys/validate.sh" ] ||
+     [ -x "$workdir/trusted-keys/validate" ]; } &&
+   [ -c /dev/tpm0 ] &&
    grep -qw tpm2_key_auth_policy /proc/kallsyms; then
   set -- "$@" -c trusted-keys
 else

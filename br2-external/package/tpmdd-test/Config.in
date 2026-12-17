@@ -9,6 +9,9 @@ config BR2_PACKAGE_TPMDD_TEST
 	select BR2_PACKAGE_KEYUTILS
 	select BR2_PACKAGE_LINUX_TOOLS_SELFTESTS
 	select BR2_PACKAGE_TPM2SH
+	select BR2_PACKAGE_UTIL_LINUX
+	select BR2_PACKAGE_UTIL_LINUX_LOSETUP
+	select BR2_PACKAGE_UTIL_LINUX_SETPRIV
 	help
 	  Run the TPM2 kernel selftests and, when supported by the
 	  running kernel, the trusted-keys selftests.
