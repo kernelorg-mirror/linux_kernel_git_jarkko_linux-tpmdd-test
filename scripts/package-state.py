@@ -1104,11 +1104,12 @@ class PackageInvalidator:
                     "paths": [],
                 },
             )
+        aggregates = (board / "target", board / "host")
+        for path in aggregates:
+            if path.is_symlink() or (path.exists() and not path.is_dir()):
+                raise ValueError(f"invalid aggregate directory: {path}")
         (directory / "build.json").unlink(missing_ok=True)
-        for name in ("target", "host"):
-            path = board / name
-            if path.is_symlink():
-                raise ValueError(f"refusing a symlinked aggregate directory: {path}")
+        for path in aggregates:
             if path.exists():
                 shutil.rmtree(path)
         BuildState.sync_directory(board)
