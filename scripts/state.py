@@ -214,12 +214,16 @@ class BuildState:
     def oci_archive_digest(archive_path: Path) -> str:
         with tarfile.open(archive_path) as archive:
             try:
-                member = archive.extractfile("index.json")
+                entry = archive.getmember("index.json")
             except KeyError as error:
                 raise ValueError(f"missing index.json in {archive_path}") from error
+            if not entry.isfile() or not 0 < entry.size <= 4 * 1024 * 1024:
+                raise ValueError(f"invalid index.json entry in {archive_path}")
+            member = archive.extractfile(entry)
             if member is None:
-                raise ValueError(f"missing index.json in {archive_path}")
-            index = json.load(member)
+                raise ValueError(f"unreadable index.json in {archive_path}")
+            with member:
+                index = json.load(member)
         manifests = index.get("manifests") if isinstance(index, dict) else None
         if not isinstance(manifests, list) or not manifests or not isinstance(manifests[0], dict):
             raise ValueError(f"invalid index.json in {archive_path}")
