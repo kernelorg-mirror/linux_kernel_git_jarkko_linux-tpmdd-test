@@ -40,6 +40,14 @@ TPMDD_STATE_PACKAGE_PREFIXES := $(sort $(foreach pkg,$(PACKAGES_ALL),$(call UPPE
 TPMDD_STATE_VARIABLE_NAMES := $(sort $(foreach v,$(.VARIABLES),$(if $(filter-out environment% default automatic,$(origin $(v))),$(v))))
 tpmdd-state-definition-names = $(sort $(filter-out $(1)_FINAL_% %_DEPENDENCIES %_RDEPENDENCIES $(addsuffix _%,$(filter $(1)_%,$(TPMDD_STATE_PACKAGE_PREFIXES))),$(filter $(1)_%,$(TPMDD_STATE_VARIABLE_NAMES))))
 
+# Keep each definition on its own JSON line. Running clean-json over the
+# entire Make database would allocate several full copies of the output.
+TPMDD_STATE_HELPERS := $(filter-out TPMDD_STATE_% TPMDD_PACKAGE_STATE_DIR \
+	MAKEFLAGS MFLAGS MAKELEVEL MAKE_TERMOUT MAKE_TERMERR DATE BR2_LOCALVERSION \
+	BR2_VERSION_FULL BR2_VERSION_GIT_EPOCH CUR_UMASK BR_ORIG_UMASK \
+	-*-command-variables-*- -*-eval-flags-*- -%-command-variables-%-,\
+	$(TPMDD_STATE_VARIABLE_NAMES))
+
 define tpmdd-state-package
 $(file >$(TPMDD_PACKAGE_STATE_DIR)/$(1).json,$(call clean-json,{ \
 	"info": { $(call json-info,$(call UPPERCASE,$(1))) }$(comma) \
@@ -56,11 +64,21 @@ $(file >$(TPMDD_PACKAGE_STATE_DIR)/$(1).json,$(call clean-json,{ \
 }))
 endef
 
+define tpmdd-state-globals
+$(file >$(TPMDD_PACKAGE_STATE_DIR)/globals.json,$(call clean-json,{ \
+	$(foreach field,$(TPMDD_STATE_GLOBAL_FIELDS),\
+		"$(field)": $(call mk-json-str,$($(field))),) }))
+endef
+
 .PHONY: tpmdd-package-state
 show-info: tpmdd-package-state
 tpmdd-package-state:
 	$(if $(TPMDD_PACKAGE_STATE_DIR),,$(error TPMDD_PACKAGE_STATE_DIR is required))
-	$(file >$(TPMDD_PACKAGE_STATE_DIR)/globals.json,$(call clean-json,{ $(foreach field,$(TPMDD_STATE_GLOBAL_FIELDS),"$(field)": $(call mk-json-str,$($(field))),) }))
-	$(file >$(TPMDD_PACKAGE_STATE_DIR)/raw-definitions.json,$(call clean-json,{ "variables": { $(foreach variable,$(filter-out TPMDD_STATE_% TPMDD_PACKAGE_STATE_DIR MAKEFLAGS MFLAGS MAKELEVEL MAKE_TERMOUT MAKE_TERMERR DATE BR2_LOCALVERSION BR2_VERSION_FULL BR2_VERSION_GIT_EPOCH CUR_UMASK BR_ORIG_UMASK -*-command-variables-*- -*-eval-flags-*- -%-command-variables-%-,$(TPMDD_STATE_VARIABLE_NAMES)),$(call mk-json-str,$(variable)): { "value": $(call mk-json-str,$(value $(variable)))$(comma) "flavor": "$(flavor $(variable))" },) } }))
+	$(tpmdd-state-globals)
+	$(file >$(TPMDD_PACKAGE_STATE_DIR)/raw-definitions.jsonl,\
+		$(foreach TPMDD_STATE_VAR,$(TPMDD_STATE_HELPERS),\
+			[$(call mk-json-str,$(TPMDD_STATE_VAR))$(comma)\
+			"$(flavor $(TPMDD_STATE_VAR))"$(comma)\
+			$(call mk-json-str,$(value $(TPMDD_STATE_VAR)))]$(sep)))
 	$(foreach pkg,$(sort $(foreach p,$(PACKAGES) $(TARGETS_ROOTFS),$(p) $($(call UPPERCASE,$(p))_FINAL_RECURSIVE_DEPENDENCIES))),$(if $(filter target host,$($(call UPPERCASE,$(pkg))_TYPE)),$(call tpmdd-state-package,$(pkg))))
 	@:

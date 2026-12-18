@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any
+from typing import Any, NamedTuple
 
 from state import BuildState
 
@@ -83,7 +83,12 @@ _ACCUMULATOR_GLOBALS = frozenset(
 )
 
 
-@dataclass(frozen=True)
+class MakeVariable(NamedTuple):
+    flavor: str
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
 class ScanResult:
     references: frozenset[str]
     calls: frozenset[tuple[str, tuple[str, ...]]]
@@ -229,7 +234,7 @@ class MakeScanner:
     def helper_inputs(
         cls,
         data: Mapping[str, Any],
-        variables: Mapping[str, Mapping[str, str]],
+        variables: Mapping[str, MakeVariable],
         globals_data: Mapping[str, str],
         universe: Sequence[str],
         suffix_cache: dict[str, list[str]],
@@ -282,20 +287,20 @@ class MakeScanner:
             if (name, params, called) in seen:
                 continue
             seen.add((name, params, called))
-            record: Mapping[str, str] = (
-                {"value": resolved[name], "flavor": "simple"}
-                if name in resolved
-                else variables.get(name, {"value": "", "flavor": "undefined"})
-            )
-            helpers.setdefault(name, record)
-            body = record["value"]
+            if name in resolved:
+                flavor, body = "simple", resolved[name]
+            elif name in variables:
+                flavor, body = variables[name]
+            else:
+                flavor, body = "undefined", ""
+            helpers.setdefault(name, {"value": body, "flavor": flavor})
             if name.endswith("_HOOKS"):
                 queue.extend(
                     (word, (), 0, True)
                     for word in re.findall(r"[A-Za-z_][A-Za-z0-9_.-]*", body)
                     if word in variables
                 )
-            if record["flavor"] != "recursive":
+            if flavor != "recursive":
                 continue
             if not called and re.search(r"\$(?:[1-9]|\([1-9]\)|\{[1-9]\})", body):
                 continue
@@ -391,6 +396,27 @@ class PackageCollector:
             return value
 
         return normalize
+
+    @staticmethod
+    def read_variables(path: Path) -> dict[str, MakeVariable]:
+        variables: dict[str, MakeVariable] = {}
+        with path.open(encoding="utf-8") as source:
+            for number, line in enumerate(source, 1):
+                row = json.loads(line)
+                if (
+                    not isinstance(row, list)
+                    or len(row) != 3
+                    or not isinstance(row[0], str)
+                    or row[1] not in ("simple", "recursive", "undefined")
+                    or not isinstance(row[2], str)
+                    or row[0] in variables
+                ):
+                    raise ValueError(f"invalid Make definition at {path}:{number}")
+                name, flavor, value = row
+                variables[name] = MakeVariable(sys.intern(flavor), value)
+        if not variables:
+            raise ValueError(f"empty Make definitions: {path}")
+        return variables
 
     @staticmethod
     def input_path(
@@ -550,17 +576,7 @@ class PackageCollector:
                 else None
             )
             normalize = cls.normalizer(root, external, board, source, download)
-            raw_data = json.loads(
-                (Path(temporary) / "raw-definitions.json").read_text(encoding="utf-8")
-            )
-            variables = raw_data.get("variables")
-            if not isinstance(variables, dict) or not all(
-                isinstance(record, dict)
-                and isinstance(record.get("value"), str)
-                and record.get("flavor") in ("simple", "recursive", "undefined")
-                for record in variables.values()
-            ):
-                raise ValueError("invalid raw Make helper metadata")
+            variables = cls.read_variables(Path(temporary) / "raw-definitions.jsonl")
             records: dict[str, dict[str, Any]] = {}
             for name, info in upstream.items():
                 if not _NAME_RE.fullmatch(name) or not isinstance(info, dict):
@@ -596,7 +612,9 @@ class PackageCollector:
         packages: dict[str, dict[str, Any]] = {}
         identity_inputs: dict[str, dict[str, Any]] = {}
         content_cache: dict[Path, str] = {}
-        universe = sorted(set(variables) | set(config))
+        universe = list(variables)
+        universe.extend(name for name in config if name not in variables)
+        universe.sort()
         suffix_cache: dict[str, list[str]] = {}
 
         def content(path: Path) -> list[str]:
