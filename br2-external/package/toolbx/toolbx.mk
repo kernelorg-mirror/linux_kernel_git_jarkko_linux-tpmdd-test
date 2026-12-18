@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-TOOLBX_VERSION = 0.3
+TOOLBX_VERSION = 0.4
 TOOLBX_SOURCE = toolbox-$(TOOLBX_VERSION)-vendored.tar.xz
 TOOLBX_SITE = https://github.com/containers/toolbox/releases/download/$(TOOLBX_VERSION)
 TOOLBX_LICENSE = Apache-2.0
