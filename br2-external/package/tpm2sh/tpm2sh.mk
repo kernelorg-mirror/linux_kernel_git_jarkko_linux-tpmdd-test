@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-TPM2SH_VERSION = 1.6.0
+TPM2SH_VERSION = 1.6.4
 TPM2SH_SITE = $(call github,puavo-org,tpm2-library,$(TPM2SH_VERSION))
 TPM2SH_SUBDIR = crates/sh
 TPM2SH_LICENSE = GPL-2.0-or-later
