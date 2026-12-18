@@ -393,16 +393,6 @@ class PackageCollector:
         return normalize
 
     @staticmethod
-    def content_fingerprint(path: Path) -> str:
-        previous = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.chdir(path.parent)
-            return BuildState.fingerprint([path.name], excludes=_EXCLUDES)
-        finally:
-            os.fchdir(previous)
-            os.close(previous)
-
-    @staticmethod
     def input_path(
         value: str,
         external: Path,
@@ -611,7 +601,9 @@ class PackageCollector:
 
         def content(path: Path) -> list[str]:
             if path not in content_cache:
-                content_cache[path] = cls.content_fingerprint(path)
+                content_cache[path] = BuildState.fingerprint(
+                    [path.name], excludes=_EXCLUDES, base=path.parent
+                )
             return [normalize(str(path)), content_cache[path]]
 
         for name, data in sorted(records.items()):

@@ -28,6 +28,7 @@ class BuildState:
         excludes: Sequence[str] = (),
         *,
         metadata: bool = False,
+        base: Path | None = None,
     ) -> str:
         digest = hashlib.sha256()
 
@@ -77,7 +78,7 @@ class BuildState:
         for value in values:
             record(["value", value])
         for name in paths:
-            path = Path(name)
+            path = Path(name) if base is None else base / name
             label = os.path.normpath(name)
             record(["path", label])
             visit(path, label)
