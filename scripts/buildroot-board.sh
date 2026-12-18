@@ -85,8 +85,18 @@ for path in br2-external/package/**/Config.in; do
 done
 shopt -u globstar nullglob
 
+# A stale key is a cache miss. An I/O or command error must stop the build.
+state_matches() {
+  local status=0
+  "${state[@]}" check "$@" || status=$?
+  if ((status > 1)); then
+    exit "${status}"
+  fi
+  return "${status}"
+}
+
 configure_key=$("${state[@]}" "${configure_args[@]}")
-if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/configure.json" \
+if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.json" \
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
   echo "${BOARD}: applying configuration"
   rm -f "${state_dir}/build.json"
@@ -166,7 +176,7 @@ exit_if_current() {
     return 0
   fi
   update_build_key
-  if "${state[@]}" check "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
+  if state_matches "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
     rm -f "${state_dir}/packages.next.json"
     echo "${BOARD}: up to date"
     exit 0
