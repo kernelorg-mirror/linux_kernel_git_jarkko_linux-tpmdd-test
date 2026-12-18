@@ -118,13 +118,16 @@ input_args=(
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
 )
-has_override_env=false
+has_overrides=false
+if [[ -e "${BOARD_DIR}/local.mk" ]]; then
+  has_overrides=true
+fi
 env_names=$(compgen -e | LC_ALL=C sort)
 while IFS= read -r name; do
   [[ "$name" =~ ^(TPMDD_|BR2_|[A-Za-z0-9_]+_OVERRIDE_SRCDIR$) ]] || continue
   case "${name}" in
     *PASSWORD*|*TOKEN*|*SECRET*) continue ;;
-    *_OVERRIDE_SRCDIR) has_override_env=true ;;
+    *_OVERRIDE_SRCDIR) has_overrides=true ;;
   esac
   input_args+=(--value "${name}=${!name}")
 done <<< "$env_names"
@@ -147,36 +150,40 @@ outputs=(
   --path "${BOARD_DIR}/images/live-ssh/id-rsa.pub"
 )
 
-if [[ "${FORCE:-0}" == 0 && "${has_override_env}" == false && ! -e "${BOARD_DIR}/local.mk" && \
-    -f "${state_dir}/packages.json" && ! -e "${state_dir}/packages.pending.json" ]]; then
+update_build_key() {
+  local build_tree
   build_tree=$("${state[@]}" build-tree "${BOARD_DIR}")
   build_key=$("${state[@]}" key \
     --value "inputs=${input_key}" \
     --value "packages=${build_tree}" \
     --path "${BOARD_DIR}/.config" \
     --path "${state_dir}/packages.json")
+}
+
+exit_if_current() {
+  if [[ "${FORCE:-0}" == 1 || ! -f "${state_dir}/packages.json" ||
+        -e "${state_dir}/packages.pending.json" ]]; then
+    return 0
+  fi
+  update_build_key
   if "${state[@]}" check "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
+    rm -f "${state_dir}/packages.next.json"
     echo "${BOARD}: up to date"
     exit 0
   fi
+}
+
+# Source overrides need a fresh package snapshot before checking the build key.
+if [[ "${has_overrides}" == false ]]; then
+  exit_if_current
 fi
 
 packages=(python3 "${PWD}/scripts/package-state.py")
 "${packages[@]}" prepare --root "${PWD}" --board "${BOARD_DIR}" \
   --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
 
-if [[ "${FORCE:-0}" == 0 && -f "${state_dir}/packages.json" && ! -e "${state_dir}/packages.pending.json" ]]; then
-  build_tree=$("${state[@]}" build-tree "${BOARD_DIR}")
-  build_key=$("${state[@]}" key \
-    --value "inputs=${input_key}" \
-    --value "packages=${build_tree}" \
-    --path "${BOARD_DIR}/.config" \
-    --path "${state_dir}/packages.json")
-  if "${state[@]}" check "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
-    rm -f "${state_dir}/packages.next.json"
-    echo "${BOARD}: up to date"
-    exit 0
-  fi
+if [[ "${has_overrides}" == true ]]; then
+  exit_if_current
 fi
 
 if [[ "${FORCE:-0}" == 1 ]]; then
@@ -204,11 +211,6 @@ fi
 
 "${packages[@]}" commit --root "${PWD}" --board "${BOARD_DIR}" \
   --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
-build_tree=$("${state[@]}" build-tree "${BOARD_DIR}")
-build_key=$("${state[@]}" key \
-  --value "inputs=${input_key}" \
-  --value "packages=${build_tree}" \
-  --path "${BOARD_DIR}/.config" \
-  --path "${state_dir}/packages.json")
+update_build_key
 "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 "${state[@]}" save "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"
