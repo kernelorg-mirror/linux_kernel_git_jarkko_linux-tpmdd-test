@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple, TypedDict, cast
 
 from state import BuildState
 
@@ -86,6 +86,29 @@ _ACCUMULATOR_GLOBALS = frozenset(
 class MakeVariable(NamedTuple):
     flavor: str
     value: str
+
+
+class Recipe(TypedDict):
+    prefix: str
+    expanded: dict[str, str]
+    raw: dict[str, str]
+    definitions: dict[str, str]
+    hooks: dict[str, dict[str, str]]
+
+
+class Package(TypedDict):
+    identity: str
+    dependencies: list[str]
+    build_dirs: list[str]
+    virtual: bool
+    conservative: bool
+
+
+class Snapshot(TypedDict):
+    version: Literal[1]
+    infrastructure: str
+    external_mk: str
+    packages: dict[str, Package]
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,7 +256,7 @@ class MakeScanner:
     @classmethod
     def helper_inputs(
         cls,
-        data: Mapping[str, Any],
+        data: Recipe,
         variables: Mapping[str, MakeVariable],
         globals_data: Mapping[str, str],
         universe: Sequence[str],
@@ -525,7 +548,7 @@ class PackageCollector:
     @classmethod
     def collect(
         cls, root: Path, board: Path, source: Path, make_args: Sequence[str]
-    ) -> dict[str, Any]:
+    ) -> Snapshot:
         root = root.resolve(strict=True)
         external = (root / "br2-external").resolve(strict=True)
         linux = (root / "linux").resolve(strict=True)
@@ -577,7 +600,7 @@ class PackageCollector:
             )
             normalize = cls.normalizer(root, external, board, source, download)
             variables = cls.read_variables(Path(temporary) / "raw-definitions.jsonl")
-            records: dict[str, dict[str, Any]] = {}
+            records: dict[str, Recipe] = {}
             for name, info in upstream.items():
                 if not _NAME_RE.fullmatch(name) or not isinstance(info, dict):
                     raise ValueError(f"invalid upstream package metadata: {name!r}")
@@ -590,7 +613,7 @@ class PackageCollector:
                 data = json.loads(
                     (Path(temporary) / f"{name}.json").read_text(encoding="utf-8")
                 )
-                if not isinstance(data, dict) or data.get("info") != {name: info}:
+                if not isinstance(data, dict) or data.pop("info", None) != {name: info}:
                     raise ValueError(f"inconsistent package metadata: {name}")
                 for field in ("expanded", "raw", "hooks", "definitions"):
                     if not isinstance(data.get(field), dict):
@@ -607,10 +630,9 @@ class PackageCollector:
                     for hooks in data["hooks"].values()
                 ):
                     raise ValueError(f"invalid hook metadata: {name}")
-                records[name] = data
+                records[name] = cast(Recipe, data)
 
-        packages: dict[str, dict[str, Any]] = {}
-        identity_inputs: dict[str, dict[str, Any]] = {}
+        packages: dict[str, Package] = {}
         content_cache: dict[Path, str] = {}
         universe = list(variables)
         universe.extend(name for name in config if name not in variables)
@@ -624,13 +646,20 @@ class PackageCollector:
                 )
             return [normalize(str(path)), content_cache[path]]
 
-        for name, data in sorted(records.items()):
-            info = data["info"][name]
-            dependencies = info.get("dependencies")
+        # Only Linux incorporates its direct dependencies' normalized metadata.
+        # Hash all other inputs immediately rather than retaining a second graph.
+        for name in records:
+            dependencies = upstream[name].get("dependencies")
             if not isinstance(dependencies, list) or not all(
                 isinstance(dep, str) and dep in records for dep in dependencies
             ):
                 raise ValueError(f"incomplete package dependency graph: {name}")
+        linux_deps = upstream["linux"]["dependencies"] if "linux" in records else []
+        dependency_metadata: dict[str, dict[str, object]] = {}
+        for name in sorted(records, key=lambda name: name == "linux"):
+            data = records.pop(name)
+            info = upstream[name]
+            dependencies = info["dependencies"]
             pkgdir = info.get("package_dir")
             if not isinstance(pkgdir, str) or not pkgdir:
                 raise ValueError(f"missing package_dir: {name}")
@@ -725,7 +754,7 @@ class PackageCollector:
                 for key, val in info.items()
                 if key not in ("dependencies", "reverse_dependencies")
             }
-            identity_inputs[name] = normalize(
+            pkg_inputs = normalize(
                 {
                     "metadata": metadata,
                     "expanded": expanded,
@@ -737,24 +766,19 @@ class PackageCollector:
                     "helpers": helpers,
                 }
             )
+            if name == "linux":
+                pkg_inputs["dependency_metadata"] = dependency_metadata
+            elif name in linux_deps:
+                dependency_metadata[name] = {
+                    key: value for key, value in pkg_inputs.items() if key != "files"
+                }
             packages[name] = {
+                "identity": cls.digest(pkg_inputs),
                 "dependencies": sorted(set(dependencies)),
                 "build_dirs": cls.build_dirs(info),
                 "virtual": info["virtual"],
                 "conservative": opaque,
             }
-        for name, package in packages.items():
-            pkg_inputs = identity_inputs[name]
-            if name == "linux":
-                pkg_inputs["dependency_metadata"] = {
-                    dep: {
-                        key: value
-                        for key, value in identity_inputs[dep].items()
-                        if key != "files"
-                    }
-                    for dep in package["dependencies"]
-                }
-            package["identity"] = cls.digest(pkg_inputs)
 
         common = [
             source / name
