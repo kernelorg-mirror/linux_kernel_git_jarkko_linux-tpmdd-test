@@ -14,6 +14,7 @@
 #include "bench.h"
 
 #define KEYGC_BUFFER_SIZE (64UL * 1024 * 1024)
+#define KEYGC_WORKER_BYTES (2 * KEYGC_BUFFER_SIZE)
 #define KEYGC_MEMCPY_WORKERS 4
 
 struct worker_state {
@@ -102,11 +103,53 @@ static int worker_state_read(pid_t pid, struct worker_state *state)
 	return 0;
 }
 
+static _Noreturn void memcpy_worker(void)
+{
+	unsigned char *src, *dst;
+
+	/* The worker owns both halves until it exits. */
+	src = mmap(NULL, KEYGC_WORKER_BYTES, PROT_READ | PROT_WRITE,
+		   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (src == MAP_FAILED) {
+		perror("mmap");
+		_exit(EXIT_FAILURE);
+	}
+
+	dst = src + KEYGC_BUFFER_SIZE;
+	memset(src, 0x5a, KEYGC_BUFFER_SIZE);
+	memset(dst, 0xa5, KEYGC_BUFFER_SIZE);
+	for (;;) {
+		memcpy(dst, src, KEYGC_BUFFER_SIZE);
+		__asm__ __volatile__("" : : "r" (src), "r" (dst) : "memory");
+	}
+}
+
+static _Noreturn void digest_worker(void)
+{
+	unsigned char buf[4096] = {}, md[EVP_MAX_MD_SIZE];
+	EVP_MD_CTX *ctx = EVP_MD_CTX_new();
+	unsigned int md_len;
+
+	if (!ctx) {
+		fputs("EVP_MD_CTX_new failed\n", stderr);
+		_exit(EXIT_FAILURE);
+	}
+
+	while (EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) &&
+	       EVP_DigestUpdate(ctx, buf, sizeof(buf)) &&
+	       EVP_DigestFinal_ex(ctx, md, &md_len))
+		;
+
+	EVP_MD_CTX_free(ctx);
+	fputs("SHA-256 digest failed\n", stderr);
+	_exit(EXIT_FAILURE);
+}
+
 int keygc_load_start(struct keygc_load *load)
 {
-	unsigned long long min_kb = 2 * KEYGC_MEMCPY_WORKERS * 2 *
-				    KEYGC_BUFFER_SIZE / 1024;
-	struct worker_state prev[KEYGC_LOAD_WORKERS], cur[KEYGC_LOAD_WORKERS];
+	const unsigned long long min_kb =
+		2 * KEYGC_MEMCPY_WORKERS * KEYGC_WORKER_BYTES / 1024;
+	struct worker_state prev[KEYGC_LOAD_WORKERS], cur;
 	unsigned long long stable_ticks[KEYGC_LOAD_WORKERS];
 	struct timespec start, now, pause = { .tv_nsec = 100000000 };
 	unsigned long long avail_kb = 0;
@@ -183,49 +226,9 @@ int keygc_load_start(struct keygc_load *load)
 			if (getppid() != parent)
 				_exit(EXIT_FAILURE);
 
-			if (i < KEYGC_MEMCPY_WORKERS) {
-				void *src, *dst;
-
-				src = mmap(NULL, KEYGC_BUFFER_SIZE,
-					   PROT_READ | PROT_WRITE,
-					   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-				dst = mmap(NULL, KEYGC_BUFFER_SIZE,
-					   PROT_READ | PROT_WRITE,
-					   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-				if (src == MAP_FAILED || dst == MAP_FAILED) {
-					perror("mmap");
-					_exit(EXIT_FAILURE);
-				}
-
-				memset(src, 0x5a, KEYGC_BUFFER_SIZE);
-				memset(dst, 0xa5, KEYGC_BUFFER_SIZE);
-
-				for (;;) {
-					memcpy(dst, src, KEYGC_BUFFER_SIZE);
-					__asm__ __volatile__("" : : "r" (src),
-							     "r" (dst) : "memory");
-				}
-			} else {
-				unsigned char buf[4096] = {};
-				unsigned char md[EVP_MAX_MD_SIZE];
-				unsigned int md_len;
-				EVP_MD_CTX *ctx;
-
-				ctx = EVP_MD_CTX_new();
-				if (!ctx) {
-					fputs("EVP_MD_CTX_new failed\n", stderr);
-					_exit(EXIT_FAILURE);
-				}
-
-				while (EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) &&
-				       EVP_DigestUpdate(ctx, buf, sizeof(buf)) &&
-				       EVP_DigestFinal_ex(ctx, md, &md_len))
-					;
-
-				fputs("SHA-256 digest failed\n", stderr);
-				EVP_MD_CTX_free(ctx);
-				_exit(EXIT_FAILURE);
-			}
+			if (i < KEYGC_MEMCPY_WORKERS)
+				memcpy_worker();
+			digest_worker();
 		}
 
 		load->pids[i] = pid;
@@ -286,19 +289,19 @@ int keygc_load_start(struct keygc_load *load)
 				goto err;
 			}
 
-			if (worker_state_read(load->pids[i], &cur[i]))
+			if (worker_state_read(load->pids[i], &cur))
 				goto err;
 
-			if (cur[i].faults != prev[i].faults ||
+			if (cur.faults != prev[i].faults ||
 			    (i < KEYGC_MEMCPY_WORKERS &&
-			     cur[i].rss_kb < 2 * KEYGC_BUFFER_SIZE / 1024))
-				stable_ticks[i] = cur[i].ticks;
+			     cur.rss_kb < KEYGC_WORKER_BYTES / 1024))
+				stable_ticks[i] = cur.ticks;
 
-			if (cur[i].ticks < stable_ticks[i] ||
-			    cur[i].ticks - stable_ticks[i] < 10)
+			if (cur.ticks < stable_ticks[i] ||
+			    cur.ticks - stable_ticks[i] < 10)
 				ready = false;
 
-			prev[i] = cur[i];
+			prev[i] = cur;
 		}
 
 		if (ready)
@@ -327,7 +330,7 @@ int keygc_load_verify(const struct keygc_load *load)
 			return -1;
 
 		if (i < KEYGC_MEMCPY_WORKERS &&
-		    state.rss_kb < 2 * KEYGC_BUFFER_SIZE / 1024) {
+		    state.rss_kb < KEYGC_WORKER_BYTES / 1024) {
 			fprintf(stderr, "worker %d resident memory dropped to %llu kB\n",
 				load->pids[i], state.rss_kb);
 			return -1;
