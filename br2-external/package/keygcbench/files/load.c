@@ -28,6 +28,7 @@ static int worker_state_read(pid_t pid, struct worker_state *state)
 	char path[64], line[4096], *comm_end;
 	FILE *file;
 	char task_state;
+	bool found = false;
 
 	snprintf(path, sizeof(path), "/proc/%d/stat", pid);
 	file = fopen(path, "re");
@@ -67,7 +68,6 @@ static int worker_state_read(pid_t pid, struct worker_state *state)
 
 	state->ticks = utime + stime;
 	state->faults = minflt + majflt;
-	state->rss_kb = 0;
 
 	snprintf(path, sizeof(path), "/proc/%d/status", pid);
 	file = fopen(path, "re");
@@ -77,8 +77,10 @@ static int worker_state_read(pid_t pid, struct worker_state *state)
 	}
 
 	while (fgets(line, sizeof(line), file)) {
-		if (sscanf(line, "VmRSS: %llu kB", &state->rss_kb) == 1)
+		if (sscanf(line, "VmRSS: %llu kB", &state->rss_kb) == 1) {
+			found = true;
 			break;
+		}
 	}
 
 	if (ferror(file)) {
@@ -89,6 +91,11 @@ static int worker_state_read(pid_t pid, struct worker_state *state)
 
 	if (fclose(file)) {
 		perror(path);
+		return -1;
+	}
+
+	if (!found) {
+		fprintf(stderr, "%s: missing VmRSS\n", path);
 		return -1;
 	}
 
