@@ -761,7 +761,7 @@ class PackageCollector:
             )
         ]
         common.extend(sorted((source / "package").glob("pkg-*.mk")))
-        common.extend(root / name for name in ("buildroot.patch", "sdk"))
+        common.append(root / "buildroot.patch")
         common.extend(external / name for name in ("Config.in", "external.desc"))
         infrastructure = normalize(
             {
