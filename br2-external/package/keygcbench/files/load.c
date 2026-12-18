@@ -142,10 +142,9 @@ int keygc_load_start(struct keygc_load *load)
 		return -1;
 	}
 
-	sigemptyset(&blocked);
-	sigaddset(&blocked, SIGTERM);
-	sigaddset(&blocked, SIGINT);
-	if (sigprocmask(SIG_BLOCK, &blocked, &saved)) {
+	if (sigemptyset(&blocked) || sigaddset(&blocked, SIGTERM) ||
+	    sigaddset(&blocked, SIGINT) ||
+	    sigprocmask(SIG_BLOCK, &blocked, &saved)) {
 		perror("sigprocmask");
 		return -1;
 	}
@@ -153,26 +152,28 @@ int keygc_load_start(struct keygc_load *load)
 	for (i = 0; i < KEYGC_LOAD_WORKERS; i++) {
 		if (keygc_interrupted) {
 			fputs("interrupted\n", stderr);
-			sigprocmask(SIG_SETMASK, &saved, NULL);
-			goto err;
+			break;
 		}
 
 		pid = fork();
 		if (pid < 0) {
 			perror("fork");
-			sigprocmask(SIG_SETMASK, &saved, NULL);
-			goto err;
+			break;
 		}
 
 		if (!pid) {
 			struct sigaction sa = { .sa_handler = SIG_DFL };
 
-			sigemptyset(&sa.sa_mask);
-			if (sigaction(SIGTERM, &sa, NULL) ||
+			/* Shutdown must work even if our caller blocked SIGTERM. */
+			if (sigemptyset(&sa.sa_mask) ||
+			    sigaction(SIGTERM, &sa, NULL) ||
 			    sigaction(SIGINT, &sa, NULL) ||
-			    sigprocmask(SIG_SETMASK, &saved, NULL) ||
 			    prctl(PR_SET_PDEATHSIG, SIGTERM) ||
-			    getppid() != parent)
+			    sigprocmask(SIG_UNBLOCK, &blocked, NULL)) {
+				perror("initialize load worker");
+				_exit(EXIT_FAILURE);
+			}
+			if (getppid() != parent)
 				_exit(EXIT_FAILURE);
 
 			if (i < KEYGC_MEMCPY_WORKERS) {
@@ -227,6 +228,8 @@ int keygc_load_start(struct keygc_load *load)
 		perror("sigprocmask");
 		goto err;
 	}
+	if (i != KEYGC_LOAD_WORKERS)
+		goto err;
 
 	if (clock_gettime(CLOCK_MONOTONIC, &start)) {
 		perror("clock_gettime");
