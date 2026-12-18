@@ -330,50 +330,37 @@ int keygc_load_verify(const struct keygc_load *load)
 	return 0;
 }
 
-static int worker_reap(pid_t pid, unsigned int timeout_sec, int *status,
-		       bool *timed_out)
+static int worker_reap(pid_t pid, unsigned int timeout_sec, int *status)
 {
 	struct timespec start, now, pause = { .tv_nsec = 10000000 };
 	pid_t ret;
 
-	*timed_out = false;
-	if (clock_gettime(CLOCK_MONOTONIC, &start)) {
-		perror("clock_gettime");
-		return -1;
-	}
+	if (clock_gettime(CLOCK_MONOTONIC, &start))
+		return -errno;
 
 	for (;;) {
 		ret = waitpid(pid, status, WNOHANG);
 		if (ret == pid)
 			return 0;
-		if (ret < 0 && errno != EINTR) {
-			perror("waitpid");
-			return -1;
-		}
+		if (ret < 0 && errno != EINTR)
+			return -errno;
 
-		if (clock_gettime(CLOCK_MONOTONIC, &now)) {
-			perror("clock_gettime");
-			return -1;
-		}
+		if (clock_gettime(CLOCK_MONOTONIC, &now))
+			return -errno;
 
 		if (now.tv_sec - start.tv_sec > timeout_sec ||
 		    (now.tv_sec - start.tv_sec == timeout_sec &&
-		     now.tv_nsec >= start.tv_nsec)) {
-			*timed_out = true;
-			return -1;
-		}
+		     now.tv_nsec >= start.tv_nsec))
+			return -ETIMEDOUT;
 
-		if (nanosleep(&pause, NULL) && errno != EINTR) {
-			perror("nanosleep");
-			return -1;
-		}
+		if (nanosleep(&pause, NULL) && errno != EINTR)
+			return -errno;
 	}
 }
 
 int keygc_load_stop(struct keygc_load *load)
 {
-	bool timed_out;
-	int i, status, ret = 0;
+	int i, status, err, ret = 0;
 
 	for (i = 0; i < KEYGC_LOAD_WORKERS; i++) {
 		if (load->pids[i] > 0 && kill(load->pids[i], SIGTERM) &&
@@ -384,29 +371,29 @@ int keygc_load_stop(struct keygc_load *load)
 	}
 
 	for (i = 0; i < KEYGC_LOAD_WORKERS; i++) {
+		int expected = SIGTERM;
+
 		if (load->pids[i] <= 0)
 			continue;
 
-		if (worker_reap(load->pids[i], KEYGC_TIMEOUT_SEC, &status,
-				&timed_out)) {
+		err = worker_reap(load->pids[i], KEYGC_TIMEOUT_SEC, &status);
+		if (err == -ETIMEDOUT) {
 			ret = -1;
-			if (!timed_out) {
-				if (errno == ECHILD)
-					load->pids[i] = 0;
-				continue;
-			}
-
 			fprintf(stderr, "worker %d ignored SIGTERM\n",
 				load->pids[i]);
 			if (kill(load->pids[i], SIGKILL) && errno != ESRCH)
 				perror("kill");
-			if (!worker_reap(load->pids[i], 5, &status, &timed_out) ||
-			    (!timed_out && errno == ECHILD))
-				load->pids[i] = 0;
-			continue;
+			expected = SIGKILL;
+			err = worker_reap(load->pids[i], 5, &status);
 		}
 
-		if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGTERM) {
+		if (err) {
+			fprintf(stderr, "reap worker %d: %s\n", load->pids[i],
+				strerror(-err));
+			ret = -1;
+			if (err != -ECHILD)
+				continue;
+		} else if (!WIFSIGNALED(status) || WTERMSIG(status) != expected) {
 			fprintf(stderr, "worker %d unexpected wait status %#x\n",
 				load->pids[i], status);
 			ret = -1;
