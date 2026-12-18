@@ -1,4 +1,5 @@
 /build
+/br2-sdk/build
 LICENSE
 __pycache__/
 *.pyc

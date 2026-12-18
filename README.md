@@ -79,20 +79,9 @@ libraries.
 
 ## SDK cache
 
-Each board selects its [toolchain](sdk) automatically. To build one ahead of
-time, run `make sdk-x86_64` or `make sdk-aarch64`. `make sdk` builds both.
+Each board selects its [Buildroot SDK](br2-sdk) automatically. To build one
+in advance, run `make sdk-x86_64` or `make sdk-aarch64`. `make sdk` builds both.
 
-The build checks the archive's SHA-256 digest before installing the SDK in
-`build/sdk/`. `make clean-sdk` removes local copies but keeps the archives in
-`~/.cache/buildroot-sdk`. To share them, set `SDK_CACHE_DIR` to a directory
-outside `OUTPUT_DIR` that only trusted builders can write to.
-
-The cache key is the SHA-256 digest of `manifest.json`. The
-[manifest](scripts/sdk-state.py) records the Buildroot source, toolchain
-configuration, recipe revision, host platform and tools, `SDK_HOST_CFLAGS`
-(default `-O2`), `SOURCE_DATE_EPOCH` and `SDK_BUILDER_ID`. Changing the
-overlay or job count leaves the key intact.
-
-For builds on multiple hosts, pin the builder image and set `SDK_BUILDER_ID`
-to its digest. To check reproducibility, compare archive checksums from clean
-builds at the same path. Buildroot embeds the original SDK location.
+Board and SDK builds share downloads, ccache and toolchain archives under
+`~/.cache/br2-sdk/`. Set `SDK_CACHE_DIR` to relocate the entire cache.
+`make clean-sdk` removes `build/br2-sdk/` without deleting the cache.

@@ -43,7 +43,7 @@ sys.exit(status)
   fi
 
   if ((${#br2_files[@]} > 0)); then
-    if grep -InE '(\$[{(]?BR2_EXTERNAL_TPMDD_PATH[})]?/(\.\.|scripts|sdk|buildroot\.patch|Makefile)(/|["[:space:]]|$)|(\.\./)+(scripts|sdk|buildroot\.patch|Makefile)(/|["[:space:]]|$))' -- "${br2_files[@]}" >&2; then
+    if grep -InE '(\$[{(]?BR2_EXTERNAL_TPMDD_PATH[})]?/(\.\.|scripts|br2-sdk|buildroot\.patch|Makefile)(/|["[:space:]]|$)|(\.\./)+(scripts|br2-sdk|buildroot\.patch|Makefile)(/|["[:space:]]|$))' -- "${br2_files[@]}" >&2; then
       echo "error: br2-external must not reference workspace orchestration" >&2
       exit 1
     else
