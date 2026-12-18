@@ -86,15 +86,23 @@ class BuildState:
 
     @staticmethod
     def build_tree_key(board: Path) -> str:
-        entries: list[list[object]] = []
+        # Stream the same compact JSON array used by existing cache keys.
+        digest = hashlib.sha256(b"[")
+        separator = b""
+
+        def record(entry: list[str | int]) -> None:
+            nonlocal separator
+            digest.update(separator)
+            digest.update(json.dumps(entry, separators=(",", ":")).encode())
+            separator = b","
 
         def stat_entry(label: str, path: Path | str) -> None:
             try:
                 info = os.lstat(path)
             except FileNotFoundError:
-                entries.append([label, "missing"])
+                record([label, "missing"])
             else:
-                entries.append(
+                record(
                     [label, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
                 )
 
@@ -104,7 +112,7 @@ class BuildState:
         for tree in ("build", "per-package"):
             root = board / tree
             if not root.is_dir():
-                entries.append([tree, "missing"])
+                record([tree, "missing"])
                 continue
             with os.scandir(root) as packages:
                 package_entries = sorted(
@@ -125,9 +133,8 @@ class BuildState:
                 else:
                     for sub in ("host", "target", "staging"):
                         stat_entry(f"{prefix}/{sub}", os.path.join(package.path, sub))
-        return hashlib.sha256(
-            json.dumps(entries, separators=(",", ":")).encode()
-        ).hexdigest()
+        digest.update(b"]")
+        return digest.hexdigest()
 
     @staticmethod
     def sync_directory(path: Path) -> None:
