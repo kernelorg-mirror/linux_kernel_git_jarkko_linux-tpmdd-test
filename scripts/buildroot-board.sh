@@ -92,6 +92,8 @@ if [[ "${command}" == configure ]] || ! "${state[@]}" check "${state_dir}/config
   rm -f "${state_dir}/build.json"
   defconfig="${PWD}/configs/${BOARD}_defconfig"
   make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
+  grep -qx 'BR2_PACKAGE_FOOT=y' "${BOARD_DIR}/.config"
+  grep -qx 'BR2_PACKAGE_WESTON_SHELL_KIOSK=y' "${BOARD_DIR}/.config"
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
 
