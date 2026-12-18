@@ -23,6 +23,7 @@ from state import BuildState
 
 _EXCLUDES = ("__pycache__", "*.pyc", "dist", ".git")
 _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+_.-]*\Z")
+_PACKAGE_DIR_RE = re.compile(r"(?:build|per-package)/" + _NAME_RE.pattern)
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 _CONFIG_REF_RE = re.compile(r"\bBR2_[A-Za-z0-9_]+\b")
 _CONFIG_ASSIGNMENT_RE = re.compile(r"(BR2_[A-Za-z0-9_]+)=(.*)\Z")
@@ -109,6 +110,14 @@ class Snapshot(TypedDict):
     infrastructure: str
     external_mk: str
     packages: dict[str, Package]
+
+
+class Journal(TypedDict):
+    version: Literal[1]
+    phase: Literal["invalidating", "prepared"]
+    snapshot: Snapshot
+    dirty: list[str]
+    paths: list[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -471,7 +480,7 @@ class PackageCollector:
         return path
 
     @staticmethod
-    def build_dirs(info: Mapping[str, Any]) -> list[str]:
+    def build_dirs(info: Mapping[str, object]) -> list[str]:
         value = info.get("stamp_dir")
         if not isinstance(value, str):
             raise ValueError(f"missing or invalid stamp_dir: {info!r}")
@@ -479,16 +488,9 @@ class PackageCollector:
             if info["virtual"]:
                 return []
             raise ValueError(f"missing nonvirtual stamp_dir: {info!r}")
-        path = Path(value)
-        if (
-            path.is_absolute()
-            or len(value.split("/")) != 2
-            or len(path.parts) != 2
-            or path.parts[0] != "build"
-            or path.parts[1] in (".", "..")
-        ):
+        if not value.startswith("build/") or not _PACKAGE_DIR_RE.fullmatch(value):
             raise ValueError(f"unsafe stamp_dir: {value!r}")
-        return [path.as_posix()]
+        return [value]
 
     @staticmethod
     def make_arguments(
@@ -824,8 +826,9 @@ class PackageCollector:
 
 class PackageInvalidator:
     @staticmethod
-    def read_json(path: Path) -> Any:
-        return json.loads(path.read_text(encoding="utf-8"))
+    def read_json(path: Path) -> object:
+        with path.open(encoding="utf-8") as source:
+            return json.load(source)
 
     @staticmethod
     def state_paths(board: Path) -> tuple[Path, Path, Path]:
@@ -837,11 +840,13 @@ class PackageInvalidator:
         )
 
     @staticmethod
-    def validate_snapshot(snapshot: Any) -> None:
+    def validate_snapshot(snapshot: object) -> Snapshot:
         if (
             not isinstance(snapshot, dict)
-            or snapshot.get("version") != 1
+            or type(snapshot.get("version")) is not int
+            or snapshot["version"] != 1
             or not isinstance(snapshot.get("infrastructure"), str)
+            or not _SHA256_RE.fullmatch(snapshot["infrastructure"])
             or not isinstance(snapshot.get("external_mk"), str)
             or not isinstance(snapshot.get("packages"), dict)
         ):
@@ -851,17 +856,50 @@ class PackageInvalidator:
                 not isinstance(name, str)
                 or not _NAME_RE.fullmatch(name)
                 or not isinstance(package, dict)
+                or not isinstance(package.get("virtual"), bool)
+                or not isinstance(package.get("conservative"), bool)
                 or not isinstance(package.get("identity"), str)
                 or not _SHA256_RE.fullmatch(package["identity"])
                 or not isinstance(package.get("dependencies"), list)
                 or not all(
-                    isinstance(dep, str) and _NAME_RE.fullmatch(dep)
+                    isinstance(dep, str) and dep in snapshot["packages"]
                     for dep in package["dependencies"]
                 )
                 or not isinstance(package.get("build_dirs"), list)
-                or not all(isinstance(path, str) for path in package["build_dirs"])
+                or (not package["virtual"] and not package["build_dirs"])
+                or not all(
+                    isinstance(path, str)
+                    and path.startswith("build/")
+                    and _PACKAGE_DIR_RE.fullmatch(path)
+                    for path in package["build_dirs"]
+                )
             ):
                 raise ValueError(f"invalid package state for {name}")
+        return cast(Snapshot, snapshot)
+
+    @classmethod
+    def read_journal(cls, path: Path) -> Journal:
+        journal = cls.read_json(path)
+        if (
+            not isinstance(journal, dict)
+            or type(journal.get("version")) is not int
+            or journal["version"] != 1
+            or journal.get("phase") not in ("invalidating", "prepared")
+            or not isinstance(journal.get("dirty"), list)
+            or not all(
+                isinstance(name, str) and _NAME_RE.fullmatch(name)
+                for name in journal["dirty"]
+            )
+            or not isinstance(journal.get("paths"), list)
+            or not all(
+                isinstance(item, str) and _PACKAGE_DIR_RE.fullmatch(item)
+                for item in journal["paths"]
+            )
+            or (journal["phase"] == "invalidating" and not journal["dirty"])
+        ):
+            raise ValueError(f"invalid package invalidation journal: {path}")
+        cls.validate_snapshot(journal.get("snapshot"))
+        return cast(Journal, journal)
 
     @staticmethod
     def include_layout(text: str) -> bool:
@@ -891,17 +929,10 @@ class PackageInvalidator:
 
     @staticmethod
     def board_path(board: Path, relative: str) -> Path:
-        path = Path(relative)
-        if (
-            path.is_absolute()
-            or len(path.parts) != 2
-            or path.parts[0] not in ("build", "per-package")
-        ):
+        if not _PACKAGE_DIR_RE.fullmatch(relative) or relative == "build/buildroot-config":
             raise ValueError(f"not a board-owned package directory: {relative}")
-        if not _NAME_RE.fullmatch(path.parts[1]) or path.parts[1] in (".", ".."):
-            raise ValueError(f"invalid package directory: {relative}")
-        result = board / path
-        if (board / path.parts[0]).is_symlink() or result.is_symlink():
+        result = board / relative
+        if result.parent.is_symlink() or result.is_symlink():
             raise ValueError(f"refusing a symlinked package directory: {result}")
         return result
 
@@ -925,36 +956,19 @@ class PackageInvalidator:
     def plan(
         cls,
         board: Path,
-        current: Mapping[str, Any],
-        baseline: Mapping[str, Any] | None,
-        journal: Mapping[str, Any] | None,
+        current: Snapshot,
+        baseline: Snapshot | None,
+        journal: Journal | None,
     ) -> tuple[set[str], set[str]]:
-        cls.validate_snapshot(current)
         reference = baseline
-        if journal is not None:
-            if (
-                not isinstance(journal, dict)
-                or journal.get("version") != 1
-                or journal.get("phase") not in ("invalidating", "prepared")
-                or not isinstance(journal.get("dirty"), list)
-                or not all(
-                    isinstance(name, str) and _NAME_RE.fullmatch(name)
-                    for name in journal["dirty"]
-                )
-                or not isinstance(journal.get("paths"), list)
-                or not all(isinstance(path, str) for path in journal["paths"])
-            ):
-                raise ValueError("invalid package invalidation journal")
-            cls.validate_snapshot(journal["snapshot"])
-            if journal["phase"] == "prepared":
-                reference = journal["snapshot"]
-        snapshots: list[Mapping[str, Any]] = [
-            snap for snap in (baseline, reference, current) if snap is not None
-        ]
+        snapshots = [current]
+        if baseline is not None:
+            snapshots.append(baseline)
         if journal is not None:
             snapshots.append(journal["snapshot"])
+            if journal["phase"] == "prepared":
+                reference = journal["snapshot"]
         for snap in snapshots:
-            cls.validate_snapshot(snap)
             if snap["infrastructure"] != current["infrastructure"]:
                 raise ValueError(
                     "build infrastructure or toolchain changed; targeted invalidation is not sufficient"
@@ -966,7 +980,7 @@ class PackageInvalidator:
                 raise ValueError(
                     "unclassified external.mk change; refusing to reuse cached packages"
                 )
-        previous = reference["packages"] if reference is not None else {}
+        previous: dict[str, Package] = reference["packages"] if reference else {}
         packages = current["packages"]
         dirty = {
             name
@@ -1000,11 +1014,15 @@ class PackageInvalidator:
 
     @classmethod
     def prepare(
-        cls, board: Path, current: Mapping[str, Any], *, readonly: bool = False
+        cls, board: Path, current: Snapshot, *, readonly: bool = False
     ) -> None:
         directory, baseline_path, journal_path = cls.state_paths(board)
-        baseline = cls.read_json(baseline_path) if baseline_path.exists() else None
-        journal = cls.read_json(journal_path) if journal_path.exists() else None
+        cls.validate_snapshot(current)
+        baseline = (
+            cls.validate_snapshot(cls.read_json(baseline_path))
+            if baseline_path.exists() else None
+        )
+        journal = cls.read_journal(journal_path) if journal_path.exists() else None
         if baseline is None and journal is None and cls.cached_packages(board):
             raise ValueError(
                 "cached packages have no verified package metadata; run a clean build first"
@@ -1016,9 +1034,9 @@ class PackageInvalidator:
             if (board / "per-package" / name).exists()
             or any(
                 cls.board_path(board, rel).exists()
-                for snap in (baseline, current)
-                if snap is not None
-                for rel in snap["packages"].get(name, {}).get("build_dirs", [])
+                for snap in (baseline, current, journal["snapshot"] if journal else None)
+                if snap is not None and name in snap["packages"]
+                for rel in snap["packages"][name]["build_dirs"]
             )
         )
         if readonly:
@@ -1042,7 +1060,7 @@ class PackageInvalidator:
                     f"{board.name}: invalidating {len(cached)} cached packages: {' '.join(cached)}",
                     flush=True,
                 )
-            pending = {
+            pending: Journal = {
                 "version": 1,
                 "phase": "invalidating",
                 "snapshot": current,
@@ -1061,19 +1079,17 @@ class PackageInvalidator:
             pending["phase"] = "prepared"
             BuildState.write_json(journal_path, pending)
         elif journal is not None:
-            updated_journal = dict(journal)
-            updated_journal["snapshot"] = current
-            BuildState.write_json(journal_path, updated_journal)
+            journal["snapshot"] = current
+            BuildState.write_json(journal_path, journal)
             (directory / "build.json").unlink(missing_ok=True)
 
     @classmethod
     def assemble(cls, board: Path) -> None:
         directory, _, journal_path = cls.state_paths(board)
-        current = cls.read_json(directory / "packages.next.json")
-        cls.validate_snapshot(current)
+        current = cls.validate_snapshot(cls.read_json(directory / "packages.next.json"))
         if journal_path.exists():
-            journal = cls.read_json(journal_path)
-            if journal.get("phase") != "prepared" or journal.get("snapshot") != current:
+            journal = cls.read_journal(journal_path)
+            if journal["phase"] != "prepared" or journal["snapshot"] != current:
                 raise ValueError(
                     "package invalidation must finish before aggregate assembly"
                 )
@@ -1098,22 +1114,23 @@ class PackageInvalidator:
         BuildState.sync_directory(board)
 
     @classmethod
-    def commit(cls, board: Path, current: Mapping[str, Any]) -> None:
+    def commit(cls, board: Path, current: Snapshot) -> None:
         directory, baseline_path, journal_path = cls.state_paths(board)
-        expected = cls.read_json(directory / "packages.next.json")
+        expected = cls.validate_snapshot(cls.read_json(directory / "packages.next.json"))
         cls.validate_snapshot(current)
         if current != expected:
             raise ValueError(
                 "package inputs changed during the build; not recording success"
             )
         if journal_path.exists():
-            journal = cls.read_json(journal_path)
-            if journal.get("phase") != "prepared" or journal.get("snapshot") != current:
+            journal = cls.read_journal(journal_path)
+            if journal["phase"] != "prepared" or journal["snapshot"] != current:
                 raise ValueError("package invalidation is not ready to commit")
         BuildState.write_json(baseline_path, current)
         (directory / "packages.next.json").unlink()
         journal_path.unlink(missing_ok=True)
         BuildState.sync_directory(directory)
+
 
 class PackageStateCli:
     @staticmethod

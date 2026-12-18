@@ -188,6 +188,7 @@ class BuildState:
             "metadata_outputs": cls.fingerprint(metadata_outputs, metadata=True),
         }
         cls.write_json(path, data)
+
     @classmethod
     def check(
         cls,
@@ -200,7 +201,12 @@ class BuildState:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
             return False
-        if not isinstance(data, dict) or data.get("version") != 1 or data.get("key") != key:
+        if (
+            not isinstance(data, dict)
+            or type(data.get("version")) is not int
+            or data["version"] != 1
+            or data.get("key") != key
+        ):
             return False
         if any(not Path(item).exists() for item in (*outputs, *metadata_outputs)):
             return False
