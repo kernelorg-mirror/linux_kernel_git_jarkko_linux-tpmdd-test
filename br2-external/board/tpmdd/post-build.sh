@@ -35,7 +35,7 @@ esac
 install -Dm644 "${kernel}" "${TARGET_DIR}/usr/lib/modules/${kver}/vmlinuz"
 
 # bootc container identity
-tpmdd_version="${TPMDD_VERSION:-0}"
+tpmdd_version="${TPMDD_VERSION:?TPMDD_VERSION is required}"
 install -d -m 0755 "${TARGET_DIR}/usr/lib" "${TARGET_DIR}/etc"
 cat > "${TARGET_DIR}/usr/lib/os-release" <<OSREL
 NAME=tpmdd

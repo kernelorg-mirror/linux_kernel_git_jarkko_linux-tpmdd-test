@@ -17,8 +17,8 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 state_helper="${PWD}/scripts/state.py"
 oci_source="${BINARIES_DIR}/rootfs-oci-latest-${TPMDD_OCI_ARCH}-linux.oci-image.tar"
 image_ref=latest
-tpmdd_version="${TPMDD_VERSION:-0}"
-target_imgref="${TPMDD_TARGET_IMGREF:-localhost/tpmdd:latest}"
+tpmdd_version="${TPMDD_VERSION:?TPMDD_VERSION is required}"
+target_imgref="${TPMDD_TARGET_IMGREF:-quay.io/tpmdd/tpmdd:latest}"
 
 work=$(mktemp -d "${BINARIES_DIR}/image-manifest.XXXXXX")
 trap 'rm -rf -- "${work}"' EXIT
@@ -33,13 +33,7 @@ print(json.dumps(dict(zip(("imgref", "target_imgref", "digest", "version"), sys.
                  separators=(",", ":")))
 ' "oci:${image_ref}" "${target_imgref}" "${oci_digest}" "${tpmdd_version}" \
   > "${work}/new/image.manifest"
-ln -s image.tar "${work}/new/image-${tpmdd_version}.tar"
-ln -s image.manifest "${work}/new/image-${tpmdd_version}.manifest"
 
-for name in \
-  image.tar \
-  image.manifest \
-  "image-${tpmdd_version}.tar" \
-  "image-${tpmdd_version}.manifest"; do
+for name in image.tar image.manifest; do
   mv -fT "${work}/new/${name}" "${BINARIES_DIR}/${name}"
 done

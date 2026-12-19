@@ -173,8 +173,6 @@ outputs=(
   --metadata-path "${BOARD_DIR}/images/rootfs-oci-latest-${TPMDD_OCI_ARCH}-linux.oci-image.tar"
   --metadata-path "${BOARD_DIR}/images/image.tar"
   --path "${BOARD_DIR}/images/image.manifest"
-  --path "${BOARD_DIR}/images/image-${TPMDD_VERSION}.tar"
-  --path "${BOARD_DIR}/images/image-${TPMDD_VERSION}.manifest"
   --path "${BOARD_DIR}/images/ssh_config"
   --path "${BOARD_DIR}/images/live-ssh/id-rsa"
   --path "${BOARD_DIR}/images/live-ssh/id-rsa.pub"

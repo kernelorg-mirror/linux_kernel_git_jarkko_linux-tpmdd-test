@@ -14,7 +14,7 @@ SHELL := bash
 include br2-sdk/Makefile
 
 # Board settings
-TPMDD_VERSION			?= 2026.11
+TPMDD_VERSION			:= 1
 WAYLAND				?= 0
 
 # Directories

@@ -73,8 +73,10 @@ need a free loop device.
 
 `make list` shows the boards in [configs](configs). The [linux](linux)
 directory holds their kernel configurations. Set `OVERLAY=<dir>` to replace
-the default [root filesystem overlay](overlay). `TPMDD_VERSION` and
-`TPMDD_TARGET_IMGREF` set the version and target reference in `image.manifest`.
+the default [root filesystem overlay](overlay).
+
+`TPMDD_VERSION` stays at `1`. The OCI digest identifies each build.
+`TPMDD_TARGET_IMGREF` defaults to `quay.io/tpmdd/tpmdd:latest`.
 
 Set `WAYLAND=1` to include the Wayland runtime. Login remains in text mode.
 
