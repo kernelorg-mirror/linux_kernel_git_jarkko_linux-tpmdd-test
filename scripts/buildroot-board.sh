@@ -42,6 +42,11 @@ SDK_INSTALL_STAMP="${SDK_INSTALL_DIR}/.archive-sha256"
   echo 'FORCE must be 0 or 1' >&2
   exit 1
 }
+wayland=${WAYLAND:-0}
+[[ "${wayland}" == 0 || "${wayland}" == 1 ]] || {
+  echo 'WAYLAND must be 0 or 1' >&2
+  exit 1
+}
 
 mkdir -p "$(dirname "${BUILDROOT_PATCH_LOCK}")"
 exec 9>"${BUILDROOT_PATCH_LOCK%.patch}.build"
@@ -78,6 +83,7 @@ configure_args=(
   --value "sdk=${SDK_INSTALL_DIR}"
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
+  --value "wayland=${wayland}"
 )
 shopt -s globstar nullglob
 for path in br2-external/package/**/Config.in; do
@@ -101,7 +107,23 @@ if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.js
   echo "${BOARD}: applying configuration"
   rm -f "${state_dir}/build.json"
   defconfig="${PWD}/configs/${BOARD}_defconfig"
+  if [[ "${wayland}" == 1 ]]; then
+    (
+      merged=$(mktemp "${state_dir}/wayland_defconfig.XXXXXX")
+      trap 'rm -f -- "${merged}"' EXIT
+      {
+        cat "${defconfig}"
+        printf '\nBR2_PACKAGE_WAYLAND=y\n'
+      } > "${merged}"
+      mv -fT -- "${merged}" "${state_dir}/wayland_defconfig"
+    )
+    defconfig="${state_dir}/wayland_defconfig"
+  fi
   make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
+  if [[ "${wayland}" == 1 ]] && ! grep -qx 'BR2_PACKAGE_WAYLAND=y' "${BOARD_DIR}/.config"; then
+    echo "${BOARD}: WAYLAND=1 did not enable BR2_PACKAGE_WAYLAND" >&2
+    exit 1
+  fi
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
 

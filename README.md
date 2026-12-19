@@ -75,6 +75,12 @@ directory holds their kernel configurations. Set `OVERLAY=<dir>` to replace
 the default [root filesystem overlay](overlay). `TPMDD_VERSION` and
 `TPMDD_TARGET_IMGREF` set the version and target reference in `image.manifest`.
 
+Set `WAYLAND=1` to include the Wayland runtime. Login remains in text mode.
+
+    make build BOARD=tpmdd_amd64 WAYLAND=1
+
+The option also works with `make configure` and `BOARD=tpmdd_arm64`.
+
 After changing Buildroot package options, run `make clean` before rebuilding.
 An incremental build can otherwise leave programs linked against incompatible
 libraries.

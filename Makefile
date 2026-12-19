@@ -15,6 +15,7 @@ include br2-sdk/Makefile
 
 # Board settings
 TPMDD_VERSION			?= 2026.11
+WAYLAND				?= 0
 
 # Directories
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
@@ -52,7 +53,7 @@ endif
 
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
-export BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
+export BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR WAYLAND
 export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 
 # Require a build artifact, erroring with a build hint if missing.
@@ -79,8 +80,8 @@ endif
 list: ## List available defconfigs
 	@printf '%s\n' $(BOARDS)
 
-configure: ## Force <BOARD> configuration
-build: ## Incrementally build <BOARD> (FORCE=1 to run again)
+configure: ## Force <BOARD> configuration (WAYLAND=1 opts in)
+build: ## Incrementally build <BOARD> (FORCE=1 to run again, WAYLAND=1 to opt in)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$("$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
