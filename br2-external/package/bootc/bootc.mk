@@ -18,6 +18,17 @@ BOOTC_DEPENDENCIES = \
 	util-linux \
 	zstd
 
+BOOTC_CARGO_BUILD_OPTS = --no-default-features --features bootc/install-to-disk
+
+ifeq ($(BR2_PACKAGE_BOOTC_SELINUX),y)
+# selinux-sys uses bindgen to generate bindings from the target headers.
+BOOTC_DEPENDENCIES += host-clang libselinux
+BOOTC_CARGO_BUILD_OPTS += --features bootc/selinux
+BOOTC_CARGO_ENV = \
+	LIBCLANG_PATH=$(HOST_DIR)/lib \
+	TARGET_SYSROOT=$(STAGING_DIR)
+endif
+
 # Upstream's `make install` chains through `bin -> manpages`, which re-invokes
 # cargo to run xtask + dump CLI JSON; that second cargo run uses bare host
 # pkg-config and cannot find the cross-built ostree-1.pc, so it fails. Install
