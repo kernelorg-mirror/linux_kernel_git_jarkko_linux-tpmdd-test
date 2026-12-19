@@ -10,5 +10,5 @@ config BR2_PACKAGE_TPMDD_TEST
 	select BR2_PACKAGE_LINUX_TOOLS_SELFTESTS
 	select BR2_PACKAGE_TPM2SH
 	help
-	  linux-tpmdd test scripts: TPM2 kselftests, trusted and
-	  encrypted keys.
+	  Run the TPM2 kernel selftests and, when supported by the
+	  running kernel, the trusted-keys selftests.

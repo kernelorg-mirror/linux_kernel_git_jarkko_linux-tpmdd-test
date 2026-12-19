@@ -333,16 +333,19 @@ index a737dc0..e2e3d06 100644
  
  $(eval $(autotools-package))
 diff --git a/package/linux-tools/linux-tool-selftests.mk.in b/package/linux-tools/linux-tool-selftests.mk.in
-index 032a71e..4f2252c 100644
 --- a/package/linux-tools/linux-tool-selftests.mk.in
 +++ b/package/linux-tools/linux-tool-selftests.mk.in
-@@ -25,7 +25,8 @@ SELFTESTS_MAKE_FLAGS = \
+@@ -24,8 +24,12 @@ SELFTESTS_DEPENDENCIES = \
++SELFTESTS_TARGETS = tpm2 $(foreach t,trusted-keys,\
++	$(if $(wildcard $(LINUX_DIR)/tools/testing/selftests/$(t)/Makefile),$(t)))
++
+ SELFTESTS_MAKE_FLAGS = \
  	$(LINUX_MAKE_FLAGS) \
  	ARCH=$(SELFTESTS_ARCH) \
  	KHDR_DIR=$(LINUX_DIR)/usr/include \
 -	KHDR_INCLUDES="-isystem $(LINUX_DIR)/usr/include"
 +	KHDR_INCLUDES="-isystem $(LINUX_DIR)/usr/include" \
-+	TARGETS=tpm2
++	TARGETS="$(strip $(SELFTESTS_TARGETS))" FORCE_TARGETS=1
  
  LINUX_TOOLS_BIN_ARCH_EXCLUDE += \
  	/usr/lib/kselftests/tc-testing/

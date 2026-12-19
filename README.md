@@ -50,15 +50,20 @@ the build host:
 
     make ssh BOARD=tpmdd_amd64
 
-## TPM tests
+## Kernel selftests
 
-On the test machine, run the kernel's TPM 2.0 smoke, space and asynchronous
-I/O tests, then test trusted and encrypted keys:
+On the test machine, run the TPM 2.0 smoke, space and asynchronous I/O tests:
 
-```sh
-sudo tpmdd_kselftest.sh
-sudo tpmdd_trusted.sh
-```
+    sudo tpmdd_test.sh
+
+The script also runs the `trusted-keys` selftests when the image includes them
+and the running kernel supports them.
+
+If the TPM owner authorization is empty, enable the hierarchy tests, including
+`PolicyOR` recovery and signed `PolicyAuthorize` policies. The dm-crypt tests
+need a free loop device.
+
+    sudo TRUSTED_KEYS_EMPTY_OWNER=1 tpmdd_test.sh
 
 ## Configuration
 
