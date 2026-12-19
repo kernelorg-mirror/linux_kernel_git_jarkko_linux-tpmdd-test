@@ -83,8 +83,11 @@ libraries.
 
 ## SDK cache
 
-Each board selects its [Buildroot SDK](br2-sdk) automatically. To build one
-in advance, run `make sdk-x86_64` or `make sdk-aarch64`. `make sdk` builds both.
+Each board selects its [Buildroot SDK](br2-sdk) automatically. Both SDKs
+include GCC, LLVM, Clang and LLD. Board builds use GCC by default.
+
+To build an SDK in advance, run `make sdk-x86_64` or `make sdk-aarch64`.
+`make sdk` builds both.
 
 Board and SDK builds share downloads, ccache and toolchain archives under
 `~/.cache/br2-sdk/`. Set `SDK_CACHE_DIR` to relocate the entire cache.
