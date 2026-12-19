@@ -15,12 +15,6 @@ include br2-sdk/Makefile
 
 # Board settings
 TPMDD_VERSION			?= 2026.11
-CHROMIUM			?= 0
-ifneq ($(CHROMIUM),0)
-ifneq ($(CHROMIUM),1)
-$(error CHROMIUM must be 0 or 1)
-endif
-endif
 
 # Directories
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
@@ -29,7 +23,7 @@ TPMDD_OVERLAY_DIR		:= $(abspath $(OVERLAY))
 ifeq ($(wildcard $(TPMDD_OVERLAY_DIR)/.),)
 $(error OVERLAY=$(OVERLAY) is not a directory)
 endif
-BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(BOARD)$(if $(filter 1,$(CHROMIUM)),-chromium))
+BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(BOARD))
 STAMP_DIR			:= $(BOARD_DIR)/stamp
 
 # Board-specific Buildroot tree
@@ -58,13 +52,13 @@ endif
 
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
-export BOARD BOARD_DIR CHROMIUM TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
+export BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
 export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
   @if [ ! -f "$(1)" ]; then
-    echo "error: $(1) not found; run: make build BOARD=$(BOARD) CHROMIUM=$(CHROMIUM)" >&2
+    echo "error: $(1) not found; run: make build BOARD=$(BOARD)" >&2
     exit 2
   fi
 endef

@@ -349,59 +349,6 @@ diff --git a/package/linux-tools/linux-tool-selftests.mk.in b/package/linux-tool
  
  LINUX_TOOLS_BIN_ARCH_EXCLUDE += \
  	/usr/lib/kselftests/tc-testing/
-diff --git a/package/llvm-project/compiler-rt/compiler-rt.mk b/package/llvm-project/compiler-rt/compiler-rt.mk
---- a/package/llvm-project/compiler-rt/compiler-rt.mk
-+++ b/package/llvm-project/compiler-rt/compiler-rt.mk
-@@ -41,1 +41,25 @@ endef
-+HOST_COMPILER_RT_DEPENDENCIES = host-clang
-+HOST_COMPILER_RT_SUBDIR = compiler-rt/lib/builtins
-+HOST_COMPILER_RT_SUPPORTS_IN_SOURCE_BUILD = NO
-+
-+# Chromium links the x86-64 builtins archive into both host and target tools.
-+HOST_COMPILER_RT_CONF_OPTS = \
-+	-DCMAKE_C_COMPILER=$(HOST_DIR)/bin/clang.br_real \
-+	-DCMAKE_ASM_COMPILER=$(HOST_DIR)/bin/clang.br_real \
-+	-DCMAKE_CXX_COMPILER=$(HOST_DIR)/bin/clang++.br_real \
-+	-DCMAKE_CXX_FLAGS="$(HOST_CXXFLAGS) --driver-mode=g++" \
-+	-DCMAKE_C_COMPILER_TARGET=x86_64-unknown-linux-gnu \
-+	-DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
-+	-DLLVM_CONFIG_PATH=$(HOST_DIR)/bin/llvm-config \
-+	-DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=ON \
-+	-DCOMPILER_RT_INSTALL_PATH=$(HOST_DIR)/lib/clang/$(CLANG_VERSION_MAJOR)
-+
-+define HOST_COMPILER_RT_INSTALL_CFI_IGNORELIST
-+	$(INSTALL) -D -m 0644 \
-+		$(@D)/compiler-rt/lib/sanitizer_ignorelists/cfi_ignorelist.txt \
-+		$(HOST_DIR)/lib/clang/$(CLANG_VERSION_MAJOR)/share/cfi_ignorelist.txt
-+endef
-+HOST_COMPILER_RT_POST_INSTALL_HOOKS += HOST_COMPILER_RT_INSTALL_CFI_IGNORELIST
-+
- $(eval $(cmake-package))
-+$(eval $(host-cmake-package))
-diff --git a/package/llvm-project/llvm-project.hash b/package/llvm-project/llvm-project.hash
---- a/package/llvm-project/llvm-project.hash
-+++ b/package/llvm-project/llvm-project.hash
-@@ -2,3 +2,4 @@
- sha256  d3b86ab29cfb4445a6652e5c2642ccc75e04e38084dde3701d323320f35a31da  llvm-project-23.1.6.src.tar.xz
- # locally calculated
- sha256  8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee  LICENSE.TXT
-+sha256  46f4a447218acec6ace9b8a12ee01b2860936eef3858016d0783a3ea840664df  llvm-project-c3223914b50811fb3be915840f06456acb83d096.tar.gz
-diff --git a/package/llvm-project/llvm-project.mk b/package/llvm-project/llvm-project.mk
---- a/package/llvm-project/llvm-project.mk
-+++ b/package/llvm-project/llvm-project.mk
-@@ -7,4 +7,12 @@
-+ifeq ($(BR2_PACKAGE_CHROMIUM),y)
-+# LLVM revision used by Chromium 159.0.8154.58.
-+LLVM_PROJECT_VERSION_MAJOR = 24
-+LLVM_PROJECT_VERSION = c3223914b50811fb3be915840f06456acb83d096
-+LLVM_PROJECT_SITE = $(call github,llvm,llvm-project,$(LLVM_PROJECT_VERSION))
-+LLVM_PROJECT_SOURCE = llvm-project-$(LLVM_PROJECT_VERSION).tar.gz
-+else
- LLVM_PROJECT_VERSION_MAJOR = 23
- LLVM_PROJECT_VERSION = $(LLVM_PROJECT_VERSION_MAJOR).1.6
- LLVM_PROJECT_SITE = https://github.com/llvm/llvm-project/releases/download/llvmorg-$(LLVM_PROJECT_VERSION)
- LLVM_PROJECT_SOURCE = llvm-project-$(LLVM_VERSION).src.tar.xz
-+endif
 diff --git a/package/pkg-cargo.mk b/package/pkg-cargo.mk
 index 47a6353..59a7bb5 100644
 --- a/package/pkg-cargo.mk
