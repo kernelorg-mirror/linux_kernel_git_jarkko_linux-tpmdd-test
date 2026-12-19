@@ -42,9 +42,7 @@ rebuild the image.
     make burn BOARD=tpmdd_amd64 DEVICE=/dev/sdX
 
 Boot from the drive. On either live image, enter `jarkko` at the login prompt
-without a password. On `tty1`, Weston opens the foot terminal fullscreen.
-Exit the shell to return to the login prompt. Other virtual consoles and the
-serial console stay in text mode.
+without a password.
 
 Direct root login is disabled. The live user can run `sudo -i` without a
 password. An installed system uses the account you created in the installer.
