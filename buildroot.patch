@@ -376,21 +376,6 @@ index 47a6353..59a7bb5 100644
  HOST_PKG_CARGO_ENV = \
  	$(PKG_COMMON_CARGO_ENV) \
  	RUSTFLAGS="$(addprefix -C link-args=,$(HOST_LDFLAGS))"
-diff --git a/package/strace/strace.mk b/package/strace/strace.mk
-index 8eadb7e..04c3276 100644
---- a/package/strace/strace.mk
-+++ b/package/strace/strace.mk
-@@ -12,6 +12,10 @@ STRACE_LICENSE_FILES = COPYING LGPL-2.1-or-later
- STRACE_CPE_ID_VALID = YES
- STRACE_CONF_OPTS = --enable-mpers=no
- 
-+# strace 7.0 does not yet handle the newer io_uring_buf_reg layout
-+# from the toolchain headers, so force its bundled linux UAPI headers.
-+STRACE_CONF_OPTS += --enable-bundled=yes
-+
- ifeq ($(BR2_PACKAGE_LIBUNWIND),y)
- STRACE_DEPENDENCIES += libunwind
- STRACE_CONF_OPTS += --with-libunwind
 diff --git a/package/systemd/systemd.hash b/package/systemd/systemd.hash
 index 2bc539d..4341a48 100644
 --- a/package/systemd/systemd.hash
