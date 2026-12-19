@@ -42,7 +42,7 @@ rebuild the image.
 
     make burn BOARD=tpmdd_x64 DEVICE=/dev/sdX
 
-Boot from the drive. On either live image, enter `jarkko` at the login prompt
+Boot from the drive. On either live image, enter `tpmdd` at the login prompt
 without a password.
 
 Direct root login is disabled. The live user can run `sudo -i` without a

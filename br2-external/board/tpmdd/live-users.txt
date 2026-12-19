@@ -1,2 +1,2 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-jarkko -2 jarkko -2 - /var/home/jarkko /bin/bash wheel Live test user
+tpmdd -2 tpmdd -2 - /var/home/tpmdd /bin/bash wheel Live test user

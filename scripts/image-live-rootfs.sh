@@ -19,8 +19,8 @@ if [[ "${1:-}" == --pack ]]; then
   sed -i '1iPermitRootLogin no\nAuthenticationMethods publickey' "${stage}/etc/ssh/sshd_config"
   "${BUILDROOT_SRC_DIR}/support/scripts/mkusers" \
     "${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd/live-users.txt" "${stage}" >/dev/null
-  IFS=: read -r uid gid < <(awk -F: '$1 == "jarkko" { print $3 ":" $4 }' "${stage}/etc/passwd")
-  home="${stage}/var/home/jarkko"
+  IFS=: read -r uid gid < <(awk -F: '$1 == "tpmdd" { print $3 ":" $4 }' "${stage}/etc/passwd")
+  home="${stage}/var/home/tpmdd"
   install -d -m 0700 -o "${uid}" -g "${gid}" "${home}" "${home}/.ssh"
   install -m 0600 -o "${uid}" -g "${gid}" \
     "${live_ssh}/id-rsa.pub" "${home}/.ssh/authorized_keys"
@@ -37,7 +37,7 @@ if [[ "${1:-}" == --pack ]]; then
   install -d -m 0755 "${stage}/etc/sudoers.d"
   sudoers="${stage}/etc/sudoers.d/tpmdd-live"
   printf '%s\n' 'Defaults env_file=/etc/environment' \
-    'jarkko ALL=(ALL:ALL) NOPASSWD: ALL' > "${sudoers}"
+    'tpmdd ALL=(ALL:ALL) NOPASSWD: ALL' > "${sudoers}"
   chmod 0440 "${sudoers}"
   chown 0:0 "${sudoers}"
   chown -R 0:0 "${stage}/usr/share/tpmdd"
@@ -66,7 +66,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 live_ssh="${BINARIES_DIR}/live-ssh"
 install -d -m 0700 "${live_ssh}"
 if [[ ! -f "${live_ssh}/id-rsa" ]]; then
-  ssh-keygen -C 'jarkko@linux-tpmdd' -t rsa -f "${live_ssh}/id-rsa" -N ''
+  ssh-keygen -C 'tpmdd@linux-tpmdd' -t rsa -f "${live_ssh}/id-rsa" -N ''
 fi
 
 state_helper="${PWD}/scripts/state.py"
