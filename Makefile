@@ -45,7 +45,7 @@ SDK_ARCH := $(strip $(if $(filter BR2_x86_64=y,$(file < configs/$(BOARD)_defconf
 ifeq ($(SDK_ARCH),)
 $(error configs/$(BOARD)_defconfig must select BR2_x86_64 or BR2_aarch64)
 endif
-TPMDD_ARCH := $(if $(filter x86_64,$(SDK_ARCH)),amd64,arm64)
+TPMDD_ARCH := $(if $(filter x86_64,$(SDK_ARCH)),x64,arm64)
 else
 SDK_ARCH :=
 TPMDD_ARCH :=
@@ -73,7 +73,7 @@ default: help
 
 ifneq ($(filter configure build burn ssh,$(MAKECMDGOALS)),)
   ifndef BOARD
-    $(error BOARD is required, e.g.: make build BOARD=tpmdd_amd64)
+    $(error BOARD is required, e.g.: make build BOARD=tpmdd_x64)
   endif
 endif
 

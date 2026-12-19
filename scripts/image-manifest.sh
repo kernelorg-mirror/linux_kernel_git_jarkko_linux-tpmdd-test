@@ -6,7 +6,7 @@ set -euo pipefail
 
 : "${BINARIES_DIR:?BINARIES_DIR must be set by Buildroot}"
 : "${HOST_DIR:?HOST_DIR must be set by Buildroot}"
-: "${TPMDD_ARCH:?TPMDD_ARCH must be set (amd64 or arm64)}"
+: "${TPMDD_ARCH:?TPMDD_ARCH must be set (x64 or arm64)}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH must be set by Buildroot}"
 export SOURCE_DATE_EPOCH TZ=UTC
 export PATH="${HOST_DIR}/bin:${HOST_DIR}/sbin:${PATH}"
@@ -15,7 +15,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 . scripts/image-lib.sh
 
 state_helper="${PWD}/scripts/state.py"
-oci_source="${BINARIES_DIR}/rootfs-oci-latest-${TPMDD_ARCH}-linux.oci-image.tar"
+oci_source="${BINARIES_DIR}/rootfs-oci-latest-${TPMDD_OCI_ARCH}-linux.oci-image.tar"
 image_ref=latest
 tpmdd_version="${TPMDD_VERSION:-0}"
 target_imgref="${TPMDD_TARGET_IMGREF:-localhost/tpmdd:latest}"

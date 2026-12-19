@@ -53,7 +53,7 @@ fi
 : "${BINARIES_DIR:?BINARIES_DIR must be set by Buildroot}"
 : "${HOST_DIR:?HOST_DIR must be set by Buildroot}"
 : "${BR2_EXTERNAL_TPMDD_PATH:?BR2_EXTERNAL_TPMDD_PATH must be set by Buildroot}"
-: "${TPMDD_ARCH:?TPMDD_ARCH must be set (amd64 or arm64)}"
+: "${TPMDD_ARCH:?TPMDD_ARCH must be set (x64 or arm64)}"
 : "${BOARD_DIR:?BOARD_DIR must be set by the build script}"
 : "${BUILDROOT_SRC_DIR:?BUILDROOT_SRC_DIR must be set by the build script}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH must be set by Buildroot}"

@@ -9,14 +9,14 @@ set -euo pipefail
 : "${BINARIES_DIR:?BINARIES_DIR must be set by Buildroot}"
 : "${HOST_DIR:?HOST_DIR must be set by Buildroot}"
 : "${BR2_EXTERNAL_TPMDD_PATH:?BR2_EXTERNAL_TPMDD_PATH must be set by Buildroot}"
-TPMDD_ARCH=${2:?architecture argument required (amd64 or arm64)}
+TPMDD_ARCH=${2:?architecture argument required (x64 or arm64)}
 
 kver=$(basename "$(find "${TARGET_DIR}/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d \
   | sort -V | tail -n1)")
 test -n "${kver}"
 
 case "${TPMDD_ARCH}" in
-  amd64)
+  x64)
     kernel="${TARGET_DIR}/boot/bzImage"
     target_arch=x86_64
     ldso_name=ld-linux-x86-64.so.2

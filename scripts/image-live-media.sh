@@ -8,7 +8,7 @@ set -euo pipefail
 : "${BINARIES_DIR:?BINARIES_DIR must be set by Buildroot}"
 : "${HOST_DIR:?HOST_DIR must be set by Buildroot}"
 : "${BR2_EXTERNAL_TPMDD_PATH:?BR2_EXTERNAL_TPMDD_PATH must be set by Buildroot}"
-: "${TPMDD_ARCH:?TPMDD_ARCH must be set (amd64 or arm64)}"
+: "${TPMDD_ARCH:?TPMDD_ARCH must be set (x64 or arm64)}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH must be set by Buildroot}"
 export SOURCE_DATE_EPOCH TZ=UTC
 export PATH="${HOST_DIR}/bin:${HOST_DIR}/sbin:${PATH}"
@@ -29,7 +29,7 @@ output_media="tpmdd_${TPMDD_ARCH}.${TPMDD_MEDIA_EXT}"
 rootfs_live="${BINARIES_DIR}/rootfs-live.squashfs"
 ssh_dir="${BINARIES_DIR}/live-ssh"
 
-if [[ "${TPMDD_ARCH}" == amd64 ]]; then
+if [[ "${TPMDD_ARCH}" == x64 ]]; then
   genimage_cfg="${board_dir}/genimage.cfg"
   media_cmdline="root=live:CDLABEL=TPMDD ${live_cmdline}${TPMDD_CMDLINE_EXTRA} console=tty0"
 else
@@ -43,7 +43,7 @@ trap 'rm -rf -- "${work}"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir -p "${work}/empty" "${work}/out"
 
-if [[ "${TPMDD_ARCH}" == amd64 ]]; then
+if [[ "${TPMDD_ARCH}" == x64 ]]; then
   efi_part="${work}/input/efi-part"
   mkdir -p "${efi_part}/EFI/BOOT" "${efi_part}/loader"
   "${HOST_DIR}/bin/ukify" build \
