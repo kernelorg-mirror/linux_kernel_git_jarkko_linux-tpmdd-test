@@ -259,9 +259,10 @@ TPMDD_SIGNING_DIR="${signing_dir}" make "${make_args[@]}"
 
 export BINARIES_DIR="${BOARD_DIR}/images" HOST_DIR="${BOARD_DIR}/host"
 oci_source="${BINARIES_DIR}/rootfs-oci-latest-${goarch}-linux.oci-image.tar"
-TPMDD_SIGNING_DIR="${signing_dir}" \
+oci_digest=$("${state[@]}" oci-digest "${oci_source}")
+TPMDD_OCI_DIGEST="${oci_digest}" TPMDD_SIGNING_DIR="${signing_dir}" \
   ./scripts/image-manifest.sh "${oci_source}" "${private_keys[@]}"
-./scripts/image-live-rootfs.sh
+TPMDD_OCI_DIGEST="${oci_digest}" ./scripts/image-live-rootfs.sh
 ./scripts/image-live-media.sh
 
 for i in "${!public_keys[@]}"; do

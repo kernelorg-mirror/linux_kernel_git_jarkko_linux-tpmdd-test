@@ -10,7 +10,7 @@ set -euo pipefail
 export SOURCE_DATE_EPOCH TZ=UTC
 export PATH="${HOST_DIR}/bin:${HOST_DIR}/sbin:${PATH}"
 
-state_helper="$(dirname -- "${BASH_SOURCE[0]}")/state.py"
+oci_digest="${TPMDD_OCI_DIGEST:?OCI digest is required}"
 oci_source="${1:?OCI archive is required}"
 shift
 image_ref=latest
@@ -21,7 +21,6 @@ work=$(mktemp -d "${BINARIES_DIR}/image-manifest.XXXXXX")
 trap 'rm -rf -- "${work}"' EXIT
 trap 'exit 1' HUP INT TERM
 
-oci_digest=$(python3 "${state_helper}" oci-digest "${oci_source}")
 if (($#)); then
   : "${TPMDD_SIGNING_DIR:?Missing signing policy}"
   skopeo="${HOST_DIR}/bin/skopeo"

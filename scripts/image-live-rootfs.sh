@@ -57,6 +57,7 @@ fi
 : "${BOARD_DIR:?BOARD_DIR must be set by the build script}"
 : "${BUILDROOT_SRC_DIR:?BUILDROOT_SRC_DIR must be set by the build script}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH must be set by Buildroot}"
+oci_digest="${TPMDD_OCI_DIGEST:?OCI digest is required}"
 export SOURCE_DATE_EPOCH TZ=UTC
 export PATH="${HOST_DIR}/bin:${HOST_DIR}/sbin:${PATH}"
 
@@ -69,12 +70,9 @@ if [[ ! -f "${live_ssh}/id-rsa" ]]; then
   ssh-keygen -C 'tpmdd@linux-tpmdd' -t rsa -f "${live_ssh}/id-rsa" -N ''
 fi
 
-state_helper="${PWD}/scripts/state.py"
 rootfs="${BINARIES_DIR}/rootfs.squashfs"
-oci_source="${BINARIES_DIR}/image.tar"
 output="${BINARIES_DIR}/rootfs-live.squashfs"
 installer_config="${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd/installer.yaml"
-oci_digest=$(python3 "${state_helper}" oci-digest "${oci_source}")
 
 work=$(mktemp -d "${BINARIES_DIR}/rootfs-live.XXXXXX")
 trap 'rm -rf -- "${work}"' EXIT
