@@ -23,7 +23,6 @@ For a Raspberry Pi, build a disk image instead:
     make build BOARD=tpmdd_arm64
 
 Look for `tpmdd_x64.iso` or `tpmdd_arm64.img` in `build/<BOARD>/images/`.
-The x64 board uses `linux/amd64` for OCI images.
 The same directory contains the OCI archive `image.tar`, the image metadata
 in `image.manifest` and the SSH client configuration `ssh_config`.
 

@@ -6,7 +6,6 @@
 
 case "${TPMDD_ARCH}" in
   x64)
-    export TPMDD_OCI_ARCH=amd64
     export TPMDD_TARGET_ARCH=x86_64
     export TPMDD_KERNEL_IMAGE=bzImage
     export TPMDD_EFI_BOOT_NAME=BOOTX64.EFI
@@ -16,7 +15,6 @@ case "${TPMDD_ARCH}" in
     export TPMDD_MEDIA_EXT=iso
     ;;
   arm64)
-    export TPMDD_OCI_ARCH=arm64
     export TPMDD_TARGET_ARCH=aarch64
     export TPMDD_KERNEL_IMAGE=Image
     export TPMDD_EFI_BOOT_NAME=BOOTAA64.EFI

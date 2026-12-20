@@ -170,7 +170,6 @@ outputs=(
   --metadata-path "${BOARD_DIR}/images/${BOARD}.${TPMDD_MEDIA_EXT}"
   --metadata-path "${BOARD_DIR}/images/rootfs.squashfs"
   --metadata-path "${BOARD_DIR}/images/rootfs-live.squashfs"
-  --metadata-path "${BOARD_DIR}/images/rootfs-oci-latest-${TPMDD_OCI_ARCH}-linux.oci-image.tar"
   --metadata-path "${BOARD_DIR}/images/image.tar"
   --path "${BOARD_DIR}/images/image.manifest"
   --path "${BOARD_DIR}/images/ssh_config"
@@ -226,7 +225,8 @@ rm -f "${state_dir}/build.json"
 make "${make_args[@]}"
 
 export BINARIES_DIR="${BOARD_DIR}/images" HOST_DIR="${BOARD_DIR}/host"
-./scripts/image-manifest.sh
+goarch=$(make "${make_args[@]}" -s --no-print-directory printvars VARS=GO_GOARCH)
+./scripts/image-manifest.sh "${BINARIES_DIR}/rootfs-oci-latest-${goarch#GO_GOARCH=}-linux.oci-image.tar"
 ./scripts/image-live-rootfs.sh
 ./scripts/image-live-media.sh
 
