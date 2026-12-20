@@ -14,7 +14,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from multiprocessing.process import BaseProcess
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 TIMEOUT = 600
 GC_DELAY = Path("/proc/sys/kernel/keys/gc_delay")
@@ -95,7 +95,7 @@ def wait_count(expected: int, interval: float = 0.1) -> None:
         time.sleep(interval)
 
 
-@dataclass
+@dataclass(slots=True)
 class Population:
     lib: ct.CDLL
     rings: list[int]
@@ -206,7 +206,13 @@ def read_kb(path: Path, field: str) -> int:
     raise RuntimeError(f"{path}: missing {field}")
 
 
-def worker_state(pid: int) -> tuple[int, int, int]:
+class WorkerState(NamedTuple):
+    ticks: int
+    faults: int
+    rss_kb: int
+
+
+def worker_state(pid: int) -> WorkerState:
     proc = Path("/proc") / str(pid)
     # The comm field can contain spaces and parentheses. State is field 3.
     fields = (proc / "stat").read_bytes().rpartition(b")")[2].split()
@@ -214,24 +220,25 @@ def worker_state(pid: int) -> tuple[int, int, int]:
         raise RuntimeError(f"worker {pid}: invalid task state")
     ticks = int(fields[11]) + int(fields[12])
     faults = int(fields[7]) + int(fields[9])
-    return ticks, faults, read_kb(proc / "status", "VmRSS")
+    return WorkerState(ticks, faults, read_kb(proc / "status", "VmRSS"))
 
 
 def warm_up(pids: list[int]) -> None:
     deadline = time.monotonic() + TIMEOUT
     previous = [worker_state(pid) for pid in pids]
-    stable = [ticks for ticks, _, _ in previous]
+    stable_since = [state.ticks for state in previous]
     while time.monotonic() < deadline:
         check_interrupt()
         time.sleep(0.1)
         ready = True
         for i, pid in enumerate(pids):
-            ticks, faults, rss = worker_state(pid)
-            if faults != previous[i][1] or (i < COPY_WORKERS and rss < WORKER_KB):
-                stable[i] = ticks
-            if ticks - stable[i] < 10:
+            state = worker_state(pid)
+            low_rss = i < COPY_WORKERS and state.rss_kb < WORKER_KB
+            if low_rss or state.faults != previous[i].faults:
+                stable_since[i] = state.ticks
+            if state.ticks - stable_since[i] < 10:
                 ready = False
-            previous[i] = ticks, faults, rss
+            previous[i] = state
         if ready:
             return
     raise TimeoutError("load workers did not warm up")
@@ -274,7 +281,7 @@ def load() -> Iterator[None]:
         yield
         for i, pid in enumerate(pids):
             check_interrupt()
-            _, _, rss = worker_state(pid)
+            rss = worker_state(pid).rss_kb
             if i < COPY_WORKERS and rss < WORKER_KB:
                 raise RuntimeError(f"worker {pid} resident memory dropped to {rss} kB")
 
@@ -287,7 +294,7 @@ class Trace(ct.Structure):
     )]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Stats:
     count: int
     total: int
