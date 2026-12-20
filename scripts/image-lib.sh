@@ -6,20 +6,16 @@
 
 case "${TPMDD_ARCH}" in
   x64)
-    export TPMDD_TARGET_ARCH=x86_64
     export TPMDD_KERNEL_IMAGE=bzImage
     export TPMDD_EFI_BOOT_NAME=BOOTX64.EFI
     export TPMDD_EFI_STUB_NAME=linuxx64.efi.stub
-    export TPMDD_LDSO_NAME=ld-linux-x86-64.so.2
     export TPMDD_CMDLINE_EXTRA=" console=ttyS0,115200n8"
     export TPMDD_MEDIA_EXT=iso
     ;;
   arm64)
-    export TPMDD_TARGET_ARCH=aarch64
     export TPMDD_KERNEL_IMAGE=Image
     export TPMDD_EFI_BOOT_NAME=BOOTAA64.EFI
     export TPMDD_EFI_STUB_NAME=linuxaa64.efi.stub
-    export TPMDD_LDSO_NAME=ld-linux-aarch64.so.1
     export TPMDD_CMDLINE_EXTRA=" console=ttyAMA0,115200n8"
     export TPMDD_MEDIA_EXT=img
     ;;
