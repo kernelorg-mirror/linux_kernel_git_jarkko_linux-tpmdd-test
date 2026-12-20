@@ -24,10 +24,3 @@ case "${TPMDD_ARCH}" in
     exit 1
     ;;
 esac
-
-if [[ -n "${TARGET_DIR:-}" && -d "${TARGET_DIR}/usr/lib/modules" ]]; then
-  kver_dir=$(find "${TARGET_DIR}/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
-  test -n "${kver_dir}"
-  TPMDD_KERNEL_VERSION=$(basename "${kver_dir}")
-  export TPMDD_KERNEL_VERSION
-fi

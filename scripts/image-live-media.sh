@@ -19,7 +19,15 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 board_dir="${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd"
 stub="${TARGET_DIR}/usr/lib/systemd/boot/efi/${TPMDD_EFI_STUB_NAME}"
 kernel="${BINARIES_DIR}/${TPMDD_KERNEL_IMAGE}"
-initrd="${TARGET_DIR}/usr/lib/modules/${TPMDD_KERNEL_VERSION}/initramfs.img"
+modules_dir="${TARGET_DIR}/usr/lib/modules"
+kernel_version=$(
+  find "${modules_dir}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1
+)
+if [[ -z "${kernel_version}" ]]; then
+  echo "No kernel modules found in ${modules_dir}" >&2
+  exit 1
+fi
+initrd="${modules_dir}/${kernel_version}/initramfs.img"
 osrel="${TARGET_DIR}/usr/lib/os-release"
 oci_archive="${BINARIES_DIR}/image.tar"
 manifest="${BINARIES_DIR}/image.manifest"
@@ -52,7 +60,7 @@ if [[ "${TPMDD_ARCH}" == x64 ]]; then
     --initrd="${initrd}" \
     --cmdline="${media_cmdline}" \
     --os-release="@${osrel}" \
-    --uname="${TPMDD_KERNEL_VERSION}" \
+    --uname="${kernel_version}" \
     --output="${efi_part}/EFI/BOOT/${TPMDD_EFI_BOOT_NAME}"
   printf 'timeout 0\n' > "${efi_part}/loader/loader.conf"
   find "${efi_part}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
@@ -122,7 +130,7 @@ CFG
     --initrd="${initrd}" \
     --cmdline="${media_cmdline}" \
     --os-release="@${osrel}" \
-    --uname="${TPMDD_KERNEL_VERSION}" \
+    --uname="${kernel_version}" \
     --output="${stage}/EFI/BOOT/${TPMDD_EFI_BOOT_NAME}"
   ln -s "${rootfs_live}" "${stage}/LiveOS/squashfs.img"
   ln -s "${oci_archive}" "${stage}/payload/image.tar"
