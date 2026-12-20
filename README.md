@@ -48,6 +48,18 @@ The image trusts any of the public keys in `cosign/` for updates from the
 configured repository. The offline installer still checks `image.tar` by
 its digest.
 
+### Publish
+
+After a signed build, log in with the board's Buildroot Skopeo and publish:
+
+    build/tpmdd_x64/host/bin/skopeo login quay.io
+    make publish BOARD=tpmdd_x64
+
+This verifies the signatures, uploads the image and signatures to
+`quay.io/tpmdd/tpmdd:latest` and checks the remote digest. It does not
+rebuild or need private keys. Publishing another board replaces the tag.
+If you set `TPMDD_TARGET_IMGREF` for the build, use the same value here.
+
 ## Boot
 
 Replace `/dev/sdX` with the whole USB drive or SD card. `make burn` writes the

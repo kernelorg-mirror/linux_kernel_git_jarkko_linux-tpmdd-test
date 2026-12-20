@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2024-2026 Jarkko Sakkinen <jarkko@kernel.org>
 
-# Make is the single build language: this orchestrator and Buildroot. Run
-# `make` for targets, or `make list` for available defconfigs.
-
 # Build system
 SHELL := bash
 .ONESHELL:
@@ -65,14 +62,14 @@ define require_artifact
   fi
 endef
 
-.PHONY: default help list configure build burn ssh clean lint
+.PHONY: default help list configure build publish burn ssh clean lint
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z_-]+:[^#]*##/{printf "  make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 default: help
 
-ifneq ($(filter configure build burn ssh,$(MAKECMDGOALS)),)
+ifneq ($(filter configure build publish burn ssh,$(MAKECMDGOALS)),)
   ifndef BOARD
     $(error BOARD is required, e.g.: BOARD=tpmdd_x64)
   endif
@@ -96,6 +93,9 @@ configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
+
+publish: ## Verify and push an existing signed image for <BOARD>
+	@./scripts/image-publish.sh
 
 ssh: ## Open an SSH session to <BOARD>
 	$(call require_artifact,$(BOARD_DIR)/images/ssh_config)
