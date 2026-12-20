@@ -13,7 +13,7 @@ image_path=$1
 device=$2
 
 if [ -z "$device" ]; then
-  echo "error: DEVICE is required, e.g.: make burn BOARD=<BOARD> DEVICE=/dev/sdX" >&2
+  echo "error: TPMDD_DEVICE is required, e.g.: make burn TPMDD_BOARD=tpmdd_x64 TPMDD_DEVICE=/dev/sdX" >&2
   exit 1
 fi
 if [ ! -b "$device" ]; then

@@ -13,32 +13,32 @@ include br2-sdk/Makefile
 # Board settings
 TPMDD_VERSION			:= 1
 export TPMDD_TARGET_IMGREF	?= quay.io/tpmdd/tpmdd:latest
-WAYLAND				?= 0
+TPMDD_WAYLAND			?= 0
 
 # Directories
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
-OVERLAY				?= overlay
-TPMDD_OVERLAY_DIR		:= $(abspath $(OVERLAY))
+TPMDD_OVERLAY			?= overlay
+TPMDD_OVERLAY_DIR		:= $(abspath $(TPMDD_OVERLAY))
 ifeq ($(wildcard $(TPMDD_OVERLAY_DIR)/.),)
-$(error OVERLAY=$(OVERLAY) is not a directory)
+$(error TPMDD_OVERLAY=$(TPMDD_OVERLAY) is not a directory)
 endif
-BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(BOARD))
+BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(TPMDD_BOARD))
 STAMP_DIR			:= $(BOARD_DIR)/stamp
 
 # Board-specific Buildroot tree
 BUILDROOT_PATCH			:= $(CURDIR)/buildroot.patch
 BUILDROOT_PATCH_KEY		:= $(shell sha256sum $(BUILDROOT_PATCH) | cut -d' ' -f1)
 BUILDROOT_SRC_DIR		:= $(BOARD_DIR)/src/$(BUILDROOT_HASH)/buildroot-$(BUILDROOT_VERSION)
-BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(BOARD).patch
+BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(TPMDD_BOARD).patch
 BUILDROOT_PATCH_STAMP		:= $(STAMP_DIR)/$(BUILDROOT_VERSION)/$(BUILDROOT_HASH)/$(BUILDROOT_PATCH_KEY)/patch
 
 # Board toolchain selection
 BOARDS				:= $(patsubst configs/%_defconfig,%,$(wildcard configs/*_defconfig))
-ifdef BOARD
-ifeq ($(wildcard configs/$(BOARD)_defconfig),)
-$(error unknown BOARD=$(BOARD); see `make list`)
+ifdef TPMDD_BOARD
+ifeq ($(wildcard configs/$(TPMDD_BOARD)_defconfig),)
+$(error unknown TPMDD_BOARD=$(TPMDD_BOARD); see `make list`)
 endif
-board_config := $(file < configs/$(BOARD)_defconfig)
+board_config := $(file < configs/$(TPMDD_BOARD)_defconfig)
 ifneq ($(filter BR2_x86_64=y,$(board_config)),)
 SDK_ARCH := x86_64
 else ifneq ($(filter BR2_aarch64=y BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="aarch64-%,$(board_config)),)
@@ -47,7 +47,7 @@ else
 SDK_ARCH :=
 endif
 ifeq ($(SDK_ARCH),)
-$(error configs/$(BOARD)_defconfig must select BR2_x86_64 or BR2_aarch64)
+$(error configs/$(TPMDD_BOARD)_defconfig must select BR2_x86_64 or BR2_aarch64)
 endif
 TPMDD_ARCH := $(if $(filter x86_64,$(SDK_ARCH)),x64,arm64)
 else
@@ -57,13 +57,13 @@ endif
 
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
-export BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR WAYLAND
+export TPMDD_BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR TPMDD_WAYLAND
 export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
   @if [ ! -f "$(1)" ]; then
-    echo "error: $(1) not found; run: make build BOARD=$(BOARD) TPMDD_COSIGN_KEY_CMD=" >&2
+    echo "error: $(1) not found; run: make build TPMDD_BOARD=$(TPMDD_BOARD) TPMDD_COSIGN_KEY_CMD=" >&2
     exit 2
   fi
 endef
@@ -76,8 +76,8 @@ help: ## Show this help
 default: help
 
 ifneq ($(filter configure build publish burn ssh,$(MAKECMDGOALS)),)
-  ifndef BOARD
-    $(error BOARD is required, e.g.: BOARD=tpmdd_x64)
+  ifndef TPMDD_BOARD
+    $(error TPMDD_BOARD is required, e.g.: TPMDD_BOARD=tpmdd_x64)
   endif
 endif
 
@@ -93,23 +93,23 @@ endif
 list: ## List available defconfigs
 	@printf '%s\n' $(BOARDS)
 
-configure: ## Force <BOARD> configuration (WAYLAND=1 opts in)
-build: ## Build <BOARD> (TPMDD_COSIGN_KEY_CMD= for unsigned, FORCE=1 to rebuild)
+configure: ## Configure TPMDD_BOARD (TPMDD_WAYLAND=1 opts in)
+build: ## Build TPMDD_BOARD (TPMDD_COSIGN_KEY_CMD= for unsigned, TPMDD_FORCE=1 to rebuild)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
 
-publish: ## Verify and push an existing signed image for <BOARD>
+publish: ## Verify and push an existing signed image for TPMDD_BOARD
 	@./scripts/image-publish.sh
 
-ssh: ## Open an SSH session to <BOARD>
+ssh: ## Open an SSH session to TPMDD_BOARD
 	$(call require_artifact,$(BOARD_DIR)/images/ssh_config)
 	exec ssh -F "$(BOARD_DIR)/images/ssh_config" tpmdd.local
 
-burn: ## Write existing image to DEVICE (does not build)
-	$(call require_artifact,$(BOARD_DIR)/images/$(BOARD).$(IMAGE_EXT))
-	./scripts/burn.sh "$(BOARD_DIR)/images/$(BOARD).$(IMAGE_EXT)" "$(DEVICE)"
+burn: ## Write existing image to TPMDD_DEVICE (does not build)
+	$(call require_artifact,$(BOARD_DIR)/images/$(TPMDD_BOARD).$(IMAGE_EXT))
+	./scripts/burn.sh "$(BOARD_DIR)/images/$(TPMDD_BOARD).$(IMAGE_EXT)" "$(TPMDD_DEVICE)"
 
 clean: ## Remove build artifacts
 	rm -rf "$(abspath $(OUTPUT_DIR))"

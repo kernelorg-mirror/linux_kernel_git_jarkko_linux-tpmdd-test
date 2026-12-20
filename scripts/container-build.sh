@@ -8,25 +8,26 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 . scripts/cosign.sh
 
-CONTAINER=${CONTAINER:-docker}
-CONTAINER_CPUS=${CONTAINER_CPUS:-8}
-CONTAINER_MEMORY=${CONTAINER_MEMORY:-16G}
+container=${TPMDD_CONTAINER:-docker}
+limits=(
+  --cpus "${TPMDD_CONTAINER_CPUS:-8}"
+  --memory "${TPMDD_CONTAINER_MEMORY:-16G}"
+)
 
-container_kind=$(basename -- "${CONTAINER}")
+container_kind=$(basename -- "${container}")
 
 build_args=(--tag tpmdd-builder:latest)
 if [ "${container_kind}" = container ]; then
-  "${CONTAINER}" system status >/dev/null 2>&1 || "${CONTAINER}" system start
+  "${container}" system status >/dev/null 2>&1 || "${container}" system start
   build_args=(
-    --cpus "${CONTAINER_CPUS}"
-    --memory "${CONTAINER_MEMORY}"
+    "${limits[@]}"
     "${build_args[@]}"
   )
 fi
 
 for volume in tpmdd-build tpmdd-cache; do
-  "${CONTAINER}" volume inspect "${volume}" >/dev/null 2>&1 ||
-    "${CONTAINER}" volume create "${volume}" >/dev/null
+  "${container}" volume inspect "${volume}" >/dev/null 2>&1 ||
+    "${container}" volume create "${volume}" >/dev/null
 done
 
 run_args=(--env OUTPUT_DIR=/build)
@@ -37,22 +38,23 @@ else
   run_args+=(--env TPMDD_COSIGN_KEY_CMD=)
 fi
 for var in $(compgen -v TPMDD_); do
-  [[ ${var} != TPMDD_COSIGN_* ]] || continue
+  case ${var} in
+    TPMDD_COSIGN_*|TPMDD_CONTAINER*) continue ;;
+  esac
   run_args+=(--env "${var}")
 done
-for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH WAYLAND; do
+for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH; do
   if [[ -v "$var" ]]; then
     run_args+=(--env "$var")
   fi
 done
 
-"${CONTAINER}" build "${build_args[@]}" .
+"${container}" build "${build_args[@]}" .
 
-"${CONTAINER}" run \
+"${container}" run \
   -d \
   --init \
-  --cpus "${CONTAINER_CPUS}" \
-  --memory "${CONTAINER_MEMORY}" \
+  "${limits[@]}" \
   "${run_args[@]}" \
   --volume "${PWD}:/workspace" \
   --volume tpmdd-build:/build \

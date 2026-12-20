@@ -16,7 +16,7 @@ if [[ "${command}" == build ]]; then
   . scripts/cosign.sh
 fi
 
-: "${BOARD:?BOARD is required}"
+board=${TPMDD_BOARD:?TPMDD_BOARD is required}
 : "${BOARD_DIR:?BOARD_DIR is required}"
 : "${TPMDD_ARCH:?TPMDD_ARCH is required}"
 : "${TPMDD_VERSION:?TPMDD_VERSION is required}"
@@ -34,13 +34,14 @@ SDK_INSTALL_STAMP="${SDK_INSTALL_DIR}/.archive-sha256"
 : "${CCACHE_DIR:?CCACHE_DIR is required}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH is required}"
 
-[[ "${FORCE:-0}" == 0 || "${FORCE:-0}" == 1 ]] || {
-  echo 'FORCE must be 0 or 1' >&2
+force=${TPMDD_FORCE:-0}
+[[ "${force}" == 0 || "${force}" == 1 ]] || {
+  echo 'TPMDD_FORCE must be 0 or 1' >&2
   exit 1
 }
-wayland=${WAYLAND:-0}
+wayland=${TPMDD_WAYLAND:-0}
 [[ "${wayland}" == 0 || "${wayland}" == 1 ]] || {
-  echo 'WAYLAND must be 0 or 1' >&2
+  echo 'TPMDD_WAYLAND must be 0 or 1' >&2
   exit 1
 }
 
@@ -69,7 +70,7 @@ make_args=(
 
 configure_args=(
   key
-  --path "configs/${BOARD}_defconfig"
+  --path "configs/${board}_defconfig"
   --path br2-external/Config.in
   --path br2-external/external.desc
   --path "${BUILDROOT_PATCH_STAMP}"
@@ -100,9 +101,9 @@ state_matches() {
 configure_key=$("${state[@]}" "${configure_args[@]}")
 if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.json" \
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
-  echo "${BOARD}: applying configuration"
+  echo "${board}: applying configuration"
   rm -f "${state_dir}/build.json"
-  defconfig="${PWD}/configs/${BOARD}_defconfig"
+  defconfig="${PWD}/configs/${board}_defconfig"
   if [[ "${wayland}" == 1 ]]; then
     (
       merged=$(mktemp "${state_dir}/wayland_defconfig.XXXXXX")
@@ -117,7 +118,7 @@ if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.js
   fi
   make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
   if [[ "${wayland}" == 1 ]] && ! grep -qx 'BR2_PACKAGE_WAYLAND=y' "${BOARD_DIR}/.config"; then
-    echo "${BOARD}: WAYLAND=1 did not enable BR2_PACKAGE_WAYLAND" >&2
+    echo "${board}: TPMDD_WAYLAND=1 did not enable BR2_PACKAGE_WAYLAND" >&2
     exit 1
   fi
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
@@ -180,6 +181,7 @@ env_names=$(compgen -e | LC_ALL=C sort)
 while IFS= read -r name; do
   [[ "$name" =~ ^(TPMDD_|BR2_|[A-Za-z0-9_]+_OVERRIDE_SRCDIR$) ]] || continue
   case "${name}" in
+    TPMDD_FORCE|TPMDD_CONTAINER*|TPMDD_DEVICE) continue ;;
     TPMDD_COSIGN_*|*PASSWORD*|*TOKEN*|*SECRET*) continue ;;
     *_OVERRIDE_SRCDIR) has_overrides=true ;;
   esac
@@ -191,7 +193,7 @@ configuration_key=$("${state[@]}" key --path "${BOARD_DIR}/.config")
 . scripts/image-lib.sh
 
 outputs=(
-  --metadata-path "${BOARD_DIR}/images/${BOARD}.${TPMDD_MEDIA_EXT}"
+  --metadata-path "${BOARD_DIR}/images/${board}.${TPMDD_MEDIA_EXT}"
   --metadata-path "${BOARD_DIR}/images/rootfs.squashfs"
   --metadata-path "${BOARD_DIR}/images/rootfs-live.squashfs"
   --metadata-path "${BOARD_DIR}/images/image.tar"
@@ -205,7 +207,7 @@ if [[ -n "${signing_dir}" ]]; then
 else
   for path in "${BOARD_DIR}/images/"{cosign,image.signed}; do
     if [[ -e "${path}" || -L "${path}" ]]; then
-      FORCE=1
+      force=1
     fi
   done
 fi
@@ -213,14 +215,14 @@ fi
 build_key_cmd=("${state[@]}" build-key "${BOARD_DIR}" "${input_key}")
 
 exit_if_current() {
-  if [[ "${FORCE:-0}" == 1 || ! -f "${state_dir}/packages.json" ||
+  if [[ "${force}" == 1 || ! -f "${state_dir}/packages.json" ||
         -e "${state_dir}/packages.pending.json" ]]; then
     return 0
   fi
   build_key=$("${build_key_cmd[@]}")
   if state_matches "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
     rm -f "${state_dir}/packages.next.json"
-    echo "${BOARD}: up to date"
+    echo "${board}: up to date"
     exit 0
   fi
 }
@@ -238,10 +240,10 @@ if [[ "${has_overrides}" == true ]]; then
   exit_if_current
 fi
 
-if [[ "${FORCE:-0}" == 1 ]]; then
-  echo "${BOARD}: forced build"
+if [[ "${force}" == 1 ]]; then
+  echo "${board}: forced build"
 else
-  echo "${BOARD}: inputs, package state or outputs changed; running incremental build"
+  echo "${board}: inputs, package state or outputs changed; running incremental build"
 fi
 
 rm -f "${state_dir}/build.json"
@@ -263,7 +265,7 @@ done
 current_input_key=$("${state[@]}" "${input_args[@]}")
 current_configuration_key=$("${state[@]}" key --path "${BOARD_DIR}/.config")
 if [[ "${input_key}" != "${current_input_key}" || "${configuration_key}" != "${current_configuration_key}" ]]; then
-  echo "${BOARD}: inputs changed during the build; not recording an up-to-date result" >&2
+  echo "${board}: inputs changed during the build; not recording an up-to-date result" >&2
   exit 1
 fi
 

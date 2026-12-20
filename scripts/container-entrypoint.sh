@@ -50,7 +50,7 @@ for defconfig in "${defconfigs[@]}"; do
     echo "error: invalid board name: ${board}" >&2
     exit 1
   fi
-  make build BOARD="${board}" OUTPUT_DIR="${output_dir}"
+  make build TPMDD_BOARD="${board}" OUTPUT_DIR="${output_dir}"
 
   if [[ "${output_dir}" != "${artifacts_dir}" ]]; then
     install -d "${artifacts_dir}/${board}"
