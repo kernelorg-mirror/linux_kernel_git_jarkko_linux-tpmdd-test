@@ -15,6 +15,7 @@ include br2-sdk/Makefile
 
 # Board settings
 TPMDD_VERSION			:= 1
+export TPMDD_TARGET_IMGREF	?= quay.io/tpmdd/tpmdd:latest
 WAYLAND				?= 0
 
 # Directories
@@ -59,7 +60,7 @@ export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_L
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
   @if [ ! -f "$(1)" ]; then
-    echo "error: $(1) not found; run: make build BOARD=$(BOARD)" >&2
+    echo "error: $(1) not found; run: make build BOARD=$(BOARD) TPMDD_COSIGN_KEY_CMD=" >&2
     exit 2
   fi
 endef
@@ -73,17 +74,26 @@ default: help
 
 ifneq ($(filter configure build burn ssh,$(MAKECMDGOALS)),)
   ifndef BOARD
-    $(error BOARD is required, e.g.: make build BOARD=tpmdd_x64)
+    $(error BOARD is required, e.g.: BOARD=tpmdd_x64)
   endif
+endif
+
+ifneq ($(filter build,$(MAKECMDGOALS)),)
+ifeq ($(origin TPMDD_COSIGN_KEY_CMD),undefined)
+$(error TPMDD_COSIGN_KEY_CMD is required; set it empty for an unsigned build)
+endif
+# Leave shell expansions in the key command for Bash, not Make.
+override TPMDD_COSIGN_KEY_CMD := $(value TPMDD_COSIGN_KEY_CMD)
+export TPMDD_COSIGN_KEY_CMD
 endif
 
 list: ## List available defconfigs
 	@printf '%s\n' $(BOARDS)
 
 configure: ## Force <BOARD> configuration (WAYLAND=1 opts in)
-build: ## Incrementally build <BOARD> (FORCE=1 to run again, WAYLAND=1 to opt in)
+build: ## Build <BOARD> (TPMDD_COSIGN_KEY_CMD= for unsigned, FORCE=1 to rebuild)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
-	@SDK_INSTALL_DIR=$$("$(SDK_BUILD)" "$(SDK_ARCH)")
+	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
 

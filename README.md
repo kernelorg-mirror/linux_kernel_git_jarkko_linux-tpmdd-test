@@ -16,11 +16,11 @@ installation.
 
 On Linux, build a live ISO for an x86-64 UEFI system:
 
-    make build BOARD=tpmdd_x64
+    make build BOARD=tpmdd_x64 TPMDD_COSIGN_KEY_CMD=
 
 For a Raspberry Pi, build a disk image instead:
 
-    make build BOARD=tpmdd_arm64
+    make build BOARD=tpmdd_arm64 TPMDD_COSIGN_KEY_CMD=
 
 Look for `tpmdd_x64.iso` or `tpmdd_arm64.img` in `build/<BOARD>/images/`.
 The same directory contains the OCI archive `image.tar`, the image metadata
@@ -28,10 +28,25 @@ in `image.manifest` and the SSH client configuration `ssh_config`.
 
 To build both images in Docker, run:
 
-    ./scripts/container-build.sh
+    TPMDD_COSIGN_KEY_CMD= ./scripts/container-build.sh
 
 The container runs in the background. It copies each board's images to
 `build/` and keeps downloads, compiler cache and SDK archives in `tpmdd-cache`.
+
+### Signing
+
+Set `TPMDD_COSIGN_KEY_CMD` for every build. Leave it empty for an unsigned
+image. Otherwise, supply a Bash command that prints one or more encrypted
+Cosign or Sigstore PEM private keys with an empty passphrase. The command
+runs on the host, even for Docker. The build derives the public keys.
+
+    make build BOARD=tpmdd_x64 \
+        TPMDD_COSIGN_KEY_CMD='pass show net/quay.io/tpmdd/key'
+
+Buildroot's Skopeo signs and verifies `image.signed/` with every key.
+The image trusts any of the public keys in `cosign/` for updates from the
+configured repository. The offline installer still checks `image.tar` by
+its digest.
 
 ## Boot
 
@@ -79,7 +94,7 @@ the default [root filesystem overlay](overlay).
 
 Set `WAYLAND=1` to include the Wayland runtime. Login remains in text mode.
 
-    make build BOARD=tpmdd_x64 WAYLAND=1
+    make build BOARD=tpmdd_x64 TPMDD_COSIGN_KEY_CMD= WAYLAND=1
 
 The option also works with `make configure` and `BOARD=tpmdd_arm64`.
 

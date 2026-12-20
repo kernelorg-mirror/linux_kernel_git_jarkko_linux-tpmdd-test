@@ -5,6 +5,9 @@
 
 set -euo pipefail
 
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+. scripts/cosign.sh
+
 CONTAINER=${CONTAINER:-docker}
 CONTAINER_CPUS=${CONTAINER_CPUS:-8}
 CONTAINER_MEMORY=${CONTAINER_MEMORY:-16G}
@@ -21,15 +24,20 @@ if [ "${container_kind}" = container ]; then
   )
 fi
 
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-
 for volume in tpmdd-build tpmdd-cache; do
   "${CONTAINER}" volume inspect "${volume}" >/dev/null 2>&1 ||
     "${CONTAINER}" volume create "${volume}" >/dev/null
 done
 
 run_args=(--env OUTPUT_DIR=/build)
+if [[ -n "${secrets_dir}" ]]; then
+  run_args+=(--volume "${secrets_dir}/keys:/run/tpmdd-signing/keys:ro"
+    --env 'TPMDD_COSIGN_KEY_CMD=cat /run/tpmdd-signing/keys')
+else
+  run_args+=(--env TPMDD_COSIGN_KEY_CMD=)
+fi
 for var in $(compgen -v TPMDD_); do
+  [[ ${var} != TPMDD_COSIGN_* ]] || continue
   run_args+=(--env "${var}")
 done
 for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH; do

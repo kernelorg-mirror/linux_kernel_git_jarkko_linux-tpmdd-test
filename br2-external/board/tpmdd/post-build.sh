@@ -48,6 +48,13 @@ IMAGE_VERSION=${tpmdd_version}
 OSREL
 ln -sfn ../usr/lib/os-release "${TARGET_DIR}/etc/os-release"
 
+if [[ -n "${TPMDD_SIGNING_DIR:-}" ]]; then
+  install -Dm644 "${TPMDD_SIGNING_DIR}/cosign/"*.pub -t "${TARGET_DIR}/etc/pki/tpmdd/cosign"
+  install -Dm644 "${TPMDD_SIGNING_DIR}/policy.json" "${TARGET_DIR}/etc/containers/policy.json"
+  install -Dm644 "${TPMDD_SIGNING_DIR}/registries.yaml" \
+    "${TARGET_DIR}/etc/containers/registries.d/tpmdd.yaml"
+fi
+
 if [ -f "${TARGET_DIR}/etc/sudoers.d/tpmdd" ]; then
   chmod 0440 "${TARGET_DIR}/etc/sudoers.d/tpmdd"
 fi

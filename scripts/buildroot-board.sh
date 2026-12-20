@@ -19,6 +19,10 @@ if (($# != 1)); then
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+export -n TPMDD_COSIGN_KEY_CMD
+if [[ "${command}" == build ]]; then
+  . scripts/cosign.sh
+fi
 
 : "${BOARD:?BOARD is required}"
 : "${BOARD_DIR:?BOARD_DIR is required}"
@@ -130,6 +134,29 @@ fi
 [[ "${command}" == build ]] || exit 0
 
 export TARGET_DIR="${BOARD_DIR}/target" BR2_EXTERNAL_TPMDD_PATH="${PWD}/br2-external"
+: "${TPMDD_TARGET_IMGREF:?TPMDD_TARGET_IMGREF is required}"
+packages=(python3 "${PWD}/scripts/package-state.py")
+prepare_packages() {
+  "${packages[@]}" prepare --root "${PWD}" --board "${BOARD_DIR}" \
+    --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
+}
+
+signing_dir=
+private_keys=()
+public_keys=()
+if [[ -n "${secrets_dir}" ]]; then
+  # Use Buildroot's Go and the same vendored Sigstore library as Skopeo.
+  prepare_packages
+  make "${make_args[@]}" host-skopeo
+  skopeo_dir=$(make "${make_args[@]}" -s --no-print-directory printvars VARS=HOST_SKOPEO_DIR)
+  GOPROXY=off GOTOOLCHAIN=local "${BOARD_DIR}/per-package/host-skopeo/host/bin/go" \
+    run -C "${skopeo_dir#HOST_SKOPEO_DIR=}" -mod=vendor "${PWD}/scripts/cosign-keys.go" "${secrets_dir}"
+  private_keys=("${secrets_dir}"/key-*.private)
+  public_keys=("${secrets_dir}"/key-*.pub)
+  signing_dir="${secrets_dir}/policy"
+  mkdir "${signing_dir}"
+  python3 scripts/image-policy.py "${signing_dir}" "${TPMDD_TARGET_IMGREF}" "${public_keys[@]}"
+fi
 
 input_args=(
   key
@@ -148,6 +175,10 @@ input_args=(
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
 )
+if [[ -n "${signing_dir}" ]]; then
+  key_id=$(cd "${signing_dir}" && "${state[@]}" key --path cosign)
+  input_args+=(--value "cosign=${key_id}")
+fi
 has_overrides=false
 if [[ -e "${BOARD_DIR}/local.mk" ]]; then
   has_overrides=true
@@ -156,7 +187,7 @@ env_names=$(compgen -e | LC_ALL=C sort)
 while IFS= read -r name; do
   [[ "$name" =~ ^(TPMDD_|BR2_|[A-Za-z0-9_]+_OVERRIDE_SRCDIR$) ]] || continue
   case "${name}" in
-    *PASSWORD*|*TOKEN*|*SECRET*) continue ;;
+    TPMDD_COSIGN_*|*PASSWORD*|*TOKEN*|*SECRET*) continue ;;
     *_OVERRIDE_SRCDIR) has_overrides=true ;;
   esac
   input_args+=(--value "${name}=${!name}")
@@ -176,6 +207,15 @@ outputs=(
   --path "${BOARD_DIR}/images/live-ssh/id-rsa"
   --path "${BOARD_DIR}/images/live-ssh/id-rsa.pub"
 )
+if [[ -n "${signing_dir}" ]]; then
+  outputs+=(--path "${BOARD_DIR}/images/cosign" --metadata-path "${BOARD_DIR}/images/image.signed")
+else
+  for path in "${BOARD_DIR}/images/"{cosign,image.signed}; do
+    if [[ -e "${path}" || -L "${path}" ]]; then
+      FORCE=1
+    fi
+  done
+fi
 
 update_build_key() {
   local build_tree
@@ -205,9 +245,9 @@ if [[ "${has_overrides}" == false ]]; then
   exit_if_current
 fi
 
-packages=(python3 "${PWD}/scripts/package-state.py")
-"${packages[@]}" prepare --root "${PWD}" --board "${BOARD_DIR}" \
-  --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
+if [[ -z "${signing_dir}" ]]; then
+  prepare_packages
+fi
 
 if [[ "${has_overrides}" == true ]]; then
   exit_if_current
@@ -222,14 +262,19 @@ fi
 rm -f "${state_dir}/build.json"
 "${packages[@]}" assemble --board "${BOARD_DIR}"
 
-make "${make_args[@]}"
+TPMDD_SIGNING_DIR="${signing_dir}" make "${make_args[@]}"
 
 export BINARIES_DIR="${BOARD_DIR}/images" HOST_DIR="${BOARD_DIR}/host"
 goarch=$(make "${make_args[@]}" -s --no-print-directory printvars VARS=GO_GOARCH)
-./scripts/image-manifest.sh "${BINARIES_DIR}/rootfs-oci-latest-${goarch#GO_GOARCH=}-linux.oci-image.tar"
+TPMDD_SIGNING_DIR="${signing_dir}" \
+  ./scripts/image-manifest.sh "${BINARIES_DIR}/rootfs-oci-latest-${goarch#GO_GOARCH=}-linux.oci-image.tar" \
+    "${private_keys[@]}"
 ./scripts/image-live-rootfs.sh
 ./scripts/image-live-media.sh
 
+for i in "${!public_keys[@]}"; do
+  cmp -- "${public_keys[i]}" "${signing_dir}/cosign/key-${i}.pub"
+done
 current_input_key=$("${state[@]}" "${input_args[@]}")
 current_configuration_key=$("${state[@]}" key --path "${BOARD_DIR}/.config")
 if [[ "${input_key}" != "${current_input_key}" || "${configuration_key}" != "${current_configuration_key}" ]]; then
