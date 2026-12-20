@@ -16,8 +16,10 @@ class ProvisionError(Exception):
     pass
 
 
-def homectl(arguments, *, identity=None):
-    result = subprocess.run(
+def homectl(
+    arguments: list[str], *, identity: dict[str, object] | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
         ["/usr/bin/homectl", "--no-pager", "--no-ask-password", *arguments],
         input=json.dumps(identity).encode() if identity is not None else None,
         stdin=subprocess.DEVNULL if identity is None else None,
@@ -27,30 +29,37 @@ def homectl(arguments, *, identity=None):
         timeout=180 if identity is not None else 30,
         check=False,
     )
-    return result
 
 
-def verify_record(actual, expected):
+def verify_record(actual: dict[str, object], expected: dict[str, object]) -> None:
     machine_id = Path("/etc/machine-id").read_text().strip()
-    binding = actual.get("binding", {}).get(machine_id, {})
-    effective = actual | {
-        key: binding[key]
-        for key in ("storage", "homeDirectory", "imagePath")
-        if key in binding
-    }
+    bindings = actual.get("binding", {})
+    if not isinstance(bindings, dict):
+        raise ProvisionError("invalid homed machine bindings")
+    binding = bindings.get(machine_id, {})
+    if not isinstance(binding, dict):
+        raise ProvisionError("invalid homed machine binding")
     for key in ("userName", "shell", "homeDirectory", "storage", "imagePath"):
-        if effective.get(key) != expected[key]:
+        value = actual.get(key)
+        if key in ("storage", "homeDirectory", "imagePath"):
+            value = binding.get(key, value)
+        if value != expected[key]:
             raise ProvisionError(f"homed identity differs in {key}")
-    if set(actual.get("memberOf", [])) != set(expected["memberOf"]):
+    groups = actual.get("memberOf", [])
+    expected_groups = expected["memberOf"]
+    if not isinstance(groups, list) or not isinstance(expected_groups, list):
+        raise ProvisionError("invalid homed supplementary groups")
+    if set(groups) != set(expected_groups):
         raise ProvisionError("homed identity has different supplementary groups")
-    if (
-        actual["privileged"]["hashedPassword"]
-        != expected["privileged"]["hashedPassword"]
-    ):
+    privileged = actual["privileged"]
+    expected_privileged = expected["privileged"]
+    if not isinstance(privileged, dict) or not isinstance(expected_privileged, dict):
+        raise ProvisionError("invalid homed privileged record")
+    if privileged["hashedPassword"] != expected_privileged["hashedPassword"]:
         raise ProvisionError("homed identity has different password credentials")
 
 
-def main():
+def main() -> None:
     if os.geteuid() != 0:
         raise ProvisionError("firstboot provisioning requires root")
     try:
@@ -67,10 +76,13 @@ def main():
             "staged identity must be a root-owned private regular file"
         )
     with IDENTITY.open("rb") as staging:
-        data = staging.read(MAX_IDENTITY_SIZE + 1)
-    if len(data) > MAX_IDENTITY_SIZE:
-        raise ProvisionError("staged identity is too large")
+        data = staging.read(metadata.st_size + 1)
+    if len(data) != metadata.st_size:
+        raise ProvisionError("staged identity size changed while reading")
     identity = json.loads(data)
+    del data
+    if not isinstance(identity, dict) or not isinstance(identity.get("userName"), str):
+        raise ProvisionError("invalid staged identity")
     identity.pop("preferredSessionLauncher", None)
     username = identity["userName"]
     with open("/etc/passwd", encoding="utf-8") as passwd:
@@ -84,7 +96,10 @@ def main():
         result = homectl(["inspect", "--json=short", username])
     if result.returncode != 0:
         raise ProvisionError(f"homectl inspect failed (exit {result.returncode})")
-    verify_record(json.loads(result.stdout), identity)
+    actual = json.loads(result.stdout)
+    if not isinstance(actual, dict):
+        raise ProvisionError("invalid homed identity")
+    verify_record(actual, identity)
     IDENTITY.unlink()
     print("linux-tpmdd: firstboot homed identity provisioned")
 
