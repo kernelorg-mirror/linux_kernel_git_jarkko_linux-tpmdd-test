@@ -39,11 +39,17 @@ The defaults are `TPMDD_CONTAINER=docker`, `TPMDD_CONTAINER_CPUS=8` and
 
 Set `TPMDD_COSIGN_KEY_CMD` for every build. Leave it empty for an unsigned
 image. Otherwise, supply a Bash command that prints one or more encrypted
-Cosign or Sigstore PEM private keys with an empty passphrase. The command
-runs on the host, even for Docker. The build derives the public keys.
+Cosign or Sigstore PEM private keys. `TPMDD_PASSWORD_CMD` must print their
+shared signing passphrase on one line, not your Quay login password.
+Both commands run on the host, even for Docker builds.
 
     make build TPMDD_BOARD=tpmdd_x64 \
-        TPMDD_COSIGN_KEY_CMD='pass show net/quay.io/tpmdd/key'
+        TPMDD_COSIGN_KEY_CMD='pass show net/quay.io/tpmdd/key' \
+        TPMDD_PASSWORD_CMD='pass show net/quay.io/tpmdd/key-passphrase'
+
+By default, signed builds reject missing or empty passphrases. For keys with
+an empty passphrase, omit `TPMDD_PASSWORD_CMD` and set
+`TPMDD_PASSWORD_ALLOW_EMPTY=1`. A failed command always stops the build.
 
 Buildroot's Skopeo signs and verifies `image.signed/` with every key.
 The image trusts any of the public keys in `cosign/` for updates from the

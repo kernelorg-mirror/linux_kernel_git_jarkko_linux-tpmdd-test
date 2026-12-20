@@ -33,13 +33,15 @@ done
 run_args=(--env OUTPUT_DIR=/build)
 if [[ -n "${secrets_dir}" ]]; then
   run_args+=(--volume "${secrets_dir}/keys:/run/tpmdd-signing/keys:ro"
-    --env 'TPMDD_COSIGN_KEY_CMD=cat /run/tpmdd-signing/keys')
+    --volume "${secrets_dir}/passphrase:/run/tpmdd-signing/passphrase:ro"
+    --env 'TPMDD_COSIGN_KEY_CMD=cat /run/tpmdd-signing/keys'
+    --env 'TPMDD_PASSWORD_CMD=cat /run/tpmdd-signing/passphrase')
 else
   run_args+=(--env TPMDD_COSIGN_KEY_CMD=)
 fi
 for var in $(compgen -v TPMDD_); do
   case ${var} in
-    TPMDD_COSIGN_*|TPMDD_CONTAINER*) continue ;;
+    TPMDD_COSIGN_*|TPMDD_PASSWORD_CMD|TPMDD_CONTAINER*) continue ;;
   esac
   run_args+=(--env "${var}")
 done

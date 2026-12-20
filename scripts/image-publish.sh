@@ -7,7 +7,7 @@ set -euo pipefail
 : "${BOARD_DIR:?BOARD_DIR is required}"
 : "${BUILDROOT_PATCH_LOCK:?BUILDROOT_PATCH_LOCK is required}"
 : "${TPMDD_TARGET_IMGREF:?TPMDD_TARGET_IMGREF is required}"
-unset TPMDD_COSIGN_KEY_CMD
+unset TPMDD_COSIGN_KEY_CMD TPMDD_PASSWORD_CMD
 
 mkdir -p "$(dirname -- "${BUILDROOT_PATCH_LOCK}")"
 exec 9>"${BUILDROOT_PATCH_LOCK%.patch}.build"

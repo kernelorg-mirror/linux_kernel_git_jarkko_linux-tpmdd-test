@@ -85,9 +85,10 @@ ifneq ($(filter build,$(MAKECMDGOALS)),)
 ifeq ($(origin TPMDD_COSIGN_KEY_CMD),undefined)
 $(error TPMDD_COSIGN_KEY_CMD is required; set it empty for an unsigned build)
 endif
-# Leave shell expansions in the key command for Bash, not Make.
+# Leave shell expansions in the signing commands for Bash, not Make.
 override TPMDD_COSIGN_KEY_CMD := $(value TPMDD_COSIGN_KEY_CMD)
-export TPMDD_COSIGN_KEY_CMD
+override TPMDD_PASSWORD_CMD := $(value TPMDD_PASSWORD_CMD)
+export TPMDD_COSIGN_KEY_CMD TPMDD_PASSWORD_CMD
 endif
 
 list: ## List available defconfigs
@@ -96,7 +97,7 @@ list: ## List available defconfigs
 configure: ## Configure TPMDD_BOARD (TPMDD_WAYLAND=1 opts in)
 build: ## Build TPMDD_BOARD (TPMDD_COSIGN_KEY_CMD= for unsigned, TPMDD_FORCE=1 to rebuild)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
-	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
+	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD -u TPMDD_PASSWORD_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
 

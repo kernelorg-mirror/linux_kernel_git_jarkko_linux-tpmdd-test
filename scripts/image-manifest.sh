@@ -28,7 +28,7 @@ if (($#)); then
   for key in "$@"; do
     "${skopeo}" --insecure-policy copy --preserve-digests \
       --sign-by-sigstore-private-key "${key}" --sign-identity "${target_imgref}" \
-      --sign-passphrase-file /dev/null "${source_ref}" "dir:${work}/next"
+      --sign-passphrase-file "${key%/*}/passphrase" "${source_ref}" "dir:${work}/next"
     rm -rf -- "${work}/image.signed"
     mv -T -- "${work}/next" "${work}/image.signed"
     source_ref="dir:${work}/image.signed"

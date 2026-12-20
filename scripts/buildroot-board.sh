@@ -11,7 +11,7 @@ fi
 command=$1
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-export -n TPMDD_COSIGN_KEY_CMD
+export -n TPMDD_COSIGN_KEY_CMD TPMDD_PASSWORD_CMD
 if [[ "${command}" == build ]]; then
   . scripts/cosign.sh
 fi
