@@ -217,22 +217,14 @@ else
   done
 fi
 
-update_build_key() {
-  local build_tree
-  build_tree=$("${state[@]}" build-tree "${BOARD_DIR}")
-  build_key=$("${state[@]}" key \
-    --value "inputs=${input_key}" \
-    --value "packages=${build_tree}" \
-    --path "${BOARD_DIR}/.config" \
-    --path "${state_dir}/packages.json")
-}
+build_key_cmd=("${state[@]}" build-key "${BOARD_DIR}" "${input_key}")
 
 exit_if_current() {
   if [[ "${FORCE:-0}" == 1 || ! -f "${state_dir}/packages.json" ||
         -e "${state_dir}/packages.pending.json" ]]; then
     return 0
   fi
-  update_build_key
+  build_key=$("${build_key_cmd[@]}")
   if state_matches "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"; then
     rm -f "${state_dir}/packages.next.json"
     echo "${BOARD}: up to date"
@@ -284,6 +276,6 @@ fi
 
 "${packages[@]}" commit --root "${PWD}" --board "${BOARD_DIR}" \
   --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
-update_build_key
+build_key=$("${build_key_cmd[@]}")
 "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 "${state[@]}" save "${state_dir}/build.json" --key "${build_key}" "${outputs[@]}"
