@@ -361,18 +361,20 @@ class PackageCollector:
     @staticmethod
     def read_config(path: Path) -> dict[str, str]:
         config: dict[str, str] = {}
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if match := _CONFIG_ASSIGNMENT_RE.fullmatch(line):
-                name, value = match.groups()
-            elif match := _NOT_SET_RE.fullmatch(line):
-                name, value = match.group(1), "n"
-            elif not line or line.startswith("#"):
-                continue
-            else:
-                raise ValueError(f"unrecognized configuration line in {path}: {line!r}")
-            if name in config:
-                raise ValueError(f"duplicate configuration symbol: {name}")
-            config[name] = value
+        with path.open(encoding="utf-8") as source:
+            for raw in source:
+                line = raw.removesuffix("\n")
+                if match := _CONFIG_ASSIGNMENT_RE.fullmatch(line):
+                    name, value = match.groups()
+                elif match := _NOT_SET_RE.fullmatch(line):
+                    name, value = match.group(1), "n"
+                elif not line or line.startswith("#"):
+                    continue
+                else:
+                    raise ValueError(f"unrecognized configuration line in {path}: {line!r}")
+                if name in config:
+                    raise ValueError(f"duplicate configuration symbol: {name}")
+                config[name] = value
         if config.get("BR2_HAVE_DOT_CONFIG") != "y":
             raise ValueError(f"not a configured Buildroot output directory: {path.parent}")
         return config
