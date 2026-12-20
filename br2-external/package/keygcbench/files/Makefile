@@ -40,7 +40,9 @@ $(OUTPUT)/probe.skel.h: $(OUTPUT)/probe.bpf.o
 	$(BPFTOOL) gen skeleton $< > $@.tmp
 	mv $@.tmp $@
 
-$(OUTPUT)/%.o: %.c bench.h keygcbench.h $(OUTPUT)/probe.skel.h
+$(OUTPUT)/main.o: $(OUTPUT)/probe.skel.h
+
+$(OUTPUT)/%.o: %.c bench.h keygcbench.h | $(OUTPUT)
 	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -c $< -o $@
 
 $(OUTPUT)/keygcbench: $(addprefix $(OUTPUT)/,main.o workload.o load.o)
