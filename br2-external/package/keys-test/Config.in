@@ -1,5 +1,5 @@
-config BR2_PACKAGE_KEYGCBENCH
-	bool "keygcbench"
+config BR2_PACKAGE_KEYS_TEST
+	bool "keys-test"
 	depends on BR2_LINUX_KERNEL
 	depends on BR2_TOOLCHAIN_HAS_SYNC_4 # libbpf
 	depends on BR2_TOOLCHAIN_HAS_THREADS # libbpf
@@ -10,13 +10,15 @@ config BR2_PACKAGE_KEYGCBENCH
 	select BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF
 	select BR2_LINUX_KERNEL_NEEDS_HOST_PAHOLE
 	select BR2_PACKAGE_HOST_PKGCONF
+	select BR2_PACKAGE_KEYUTILS
 	select BR2_PACKAGE_LIBBPF
-	select BR2_PACKAGE_OPENSSL
+	select BR2_PACKAGE_PYTHON3
+	select BR2_PACKAGE_PYTHON3_SSL # OpenSSL-backed hashlib
 	help
-	  Benchmark key garbage collection latency and competing bound
-	  workqueue latency using an eBPF probe.
+	  Benchmark key garbage collection latency under load using
+	  Python and an eBPF workqueue probe.
 
-comment "keygcbench needs a Linux kernel and a toolchain w/ wchar, dynamic library, threads, headers >= 4.13"
+comment "keys-test needs a Linux kernel and a toolchain w/ wchar, dynamic library, threads, headers >= 4.13"
 	depends on BR2_USE_MMU
 	depends on BR2_TOOLCHAIN_HAS_SYNC_4
 	depends on !BR2_LINUX_KERNEL || !BR2_USE_WCHAR || BR2_STATIC_LIBS \

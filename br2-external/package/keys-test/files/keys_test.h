@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-#ifndef KEYGCBENCH_H
-#define KEYGCBENCH_H
+#ifndef KEYS_TEST_H
+#define KEYS_TEST_H
 
 #ifndef __VMLINUX_H__
 #include <stdint.h>
 #endif
-
-#define KEYGC_CPU 0
 
 struct keygc_stats {
 	uint64_t queued;
@@ -21,4 +19,4 @@ struct keygc_stats {
 	uint64_t sum_sq_hi;
 };
 
-#endif /* KEYGCBENCH_H */
+#endif /* KEYS_TEST_H */

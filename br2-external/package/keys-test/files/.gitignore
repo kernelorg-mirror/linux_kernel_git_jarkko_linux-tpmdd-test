@@ -1,0 +1,4 @@
+/.output/
+/.venv/
+/dist/
+/src/keys_test/probe.so

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "keys-test"
+version = "1.0"
+description = "Measure Linux key garbage collection latency under load"
+requires-python = ">=3.10"
+license = "GPL-2.0-or-later"
+
+[project.scripts]
+keys_test = "keys_test:main"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/keys_test/*.py", "Makefile", "*.c", "*.h", "hatch_build.py"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/keys_test"]
+artifacts = ["src/keys_test/probe.so"]
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "hatch_build.py" },
+    { file = "Makefile" },
+    { file = "probe.c" },
+    { file = "probe.bpf.c" },
+    { file = "keys_test.h" },
+    { env = "VMLINUX_BTF" },
+]
