@@ -145,6 +145,7 @@ if [[ -n "${secrets_dir}" ]]; then
   make "${make_args[@]}" host-skopeo
   GOPROXY=off GOTOOLCHAIN=local "${BOARD_DIR}/per-package/host-skopeo/host/bin/go" \
     run -C "${skopeo_dir}" -mod=vendor "${PWD}/scripts/cosign-keys.go" "${secrets_dir}"
+  rm -- "${secrets_dir}/keys"
   private_keys=("${secrets_dir}"/key-*.private)
   public_keys=("${secrets_dir}"/key-*.pub)
   signing_dir="${secrets_dir}/policy"
@@ -256,6 +257,9 @@ oci_source="${BINARIES_DIR}/rootfs-oci-latest-${goarch}-linux.oci-image.tar"
 oci_digest=$("${state[@]}" oci-digest "${oci_source}")
 TPMDD_OCI_DIGEST="${oci_digest}" TPMDD_SIGNING_DIR="${signing_dir}" \
   ./scripts/image-manifest.sh "${oci_source}" "${private_keys[@]}"
+if [[ -n "${secrets_dir}" ]]; then
+  rm -- "${secrets_dir}/passphrase" "${private_keys[@]}"
+fi
 TPMDD_OCI_DIGEST="${oci_digest}" ./scripts/image-live-rootfs.sh
 ./scripts/image-live-media.sh
 
