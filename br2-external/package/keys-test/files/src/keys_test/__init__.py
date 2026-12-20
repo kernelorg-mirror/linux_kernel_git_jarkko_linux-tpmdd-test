@@ -245,14 +245,19 @@ def warm_up(pids: list[int]) -> None:
 
 
 def reap(process: BaseProcess) -> None:
+    pid = process.pid
     process.join(TIMEOUT)
-    if process.exitcode is None:
+    status = process.exitcode
+    if status is None:
         process.kill()
         process.join(5)
-        raise TimeoutError(f"worker {process.pid} ignored SIGTERM")
-    if process.exitcode != -signal.SIGTERM:
-        raise RuntimeError(f"worker {process.pid} exited with status {process.exitcode}")
+        if process.exitcode is None:
+            raise TimeoutError(f"worker {pid} did not exit after SIGKILL")
     process.close()
+    if status is None:
+        raise TimeoutError(f"worker {pid} ignored SIGTERM")
+    if status != -signal.SIGTERM:
+        raise RuntimeError(f"worker {pid} exited with status {status}")
 
 
 @contextmanager
