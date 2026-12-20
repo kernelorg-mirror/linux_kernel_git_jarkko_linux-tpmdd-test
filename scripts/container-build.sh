@@ -40,7 +40,7 @@ for var in $(compgen -v TPMDD_); do
   [[ ${var} != TPMDD_COSIGN_* ]] || continue
   run_args+=(--env "${var}")
 done
-for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH; do
+for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH WAYLAND; do
   if [[ -v "$var" ]]; then
     run_args+=(--env "$var")
   fi
