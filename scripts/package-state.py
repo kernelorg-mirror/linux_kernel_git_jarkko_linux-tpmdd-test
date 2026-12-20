@@ -120,6 +120,11 @@ class Snapshot(TypedDict):
     packages: dict[str, Package]
 
 
+class ImageMetadata(NamedTuple):
+    goarch: str
+    skopeo_dir: Path
+
+
 class Journal(TypedDict):
     version: Literal[1]
     phase: Literal["invalidating", "prepared"]
@@ -620,7 +625,7 @@ class PackageCollector:
     @classmethod
     def collect(
         cls, root: Path, board: Path, source: Path, make_args: Sequence[str]
-    ) -> Snapshot:
+    ) -> tuple[Snapshot, ImageMetadata]:
         with tempfile.TemporaryDirectory(prefix="tpmdd-package-state-") as temporary:
             return cls.collect_snapshot(root, board, source, make_args, Path(temporary))
 
@@ -632,7 +637,7 @@ class PackageCollector:
         source: Path,
         make_args: Sequence[str],
         temporary: Path,
-    ) -> Snapshot:
+    ) -> tuple[Snapshot, ImageMetadata]:
         root = root.resolve(strict=True)
         external = (root / "br2-external").resolve(strict=True)
         linux = (root / "linux").resolve(strict=True)
@@ -672,6 +677,12 @@ class PackageCollector:
         globals_data = json.loads((temporary / "globals.json").read_text(encoding="utf-8"))
         if not is_string_map(globals_data) or not globals_data.get("BR2_VERSION"):
             raise ValueError("invalid Buildroot global metadata")
+        goarch = globals_data.pop("GO_GOARCH")
+        skopeo_dir = globals_data.pop("HOST_SKOPEO_DIR")
+        if not _NAME_RE.fullmatch(goarch):
+            raise ValueError(f"invalid GO_GOARCH: {goarch!r}")
+        if not Path(skopeo_dir).is_absolute() or any(c.isspace() for c in skopeo_dir):
+            raise ValueError(f"invalid HOST_SKOPEO_DIR: {skopeo_dir!r}")
         download_dir = globals_data.get("DL_DIR")
         download = Path(download_dir).resolve() if download_dir else None
         normalize = cls.normalizer(root, external, board, source, download)
@@ -883,12 +894,13 @@ class PackageCollector:
                 ),
             }
         )
-        return {
+        snapshot: Snapshot = {
             "version": 1,
             "infrastructure": cls.digest(infrastructure),
             "external_mk": (external / "external.mk").read_text(encoding="utf-8"),
             "packages": packages,
         }
+        return snapshot, ImageMetadata(goarch, Path(skopeo_dir))
 
 
 class PackageInvalidator:
@@ -1125,7 +1137,7 @@ class PackageInvalidator:
             if cached:
                 print(
                     f"{board.name}: invalidating {len(cached)} cached packages: {' '.join(cached)}",
-                    flush=True,
+                    file=sys.stderr,
                 )
             pending: Journal = {
                 "version": 1,
@@ -1235,7 +1247,7 @@ class PackageStateCli:
                     if args.make_args[:1] == ["--"]
                     else args.make_args
                 )
-                snapshot = PackageCollector.collect(
+                snapshot, image = PackageCollector.collect(
                     args.root.resolve(), board, args.source.resolve(), make_args
                 )
                 if args.command == "snapshot":
@@ -1246,6 +1258,8 @@ class PackageStateCli:
                     PackageInvalidator.prepare(
                         board, snapshot, readonly=args.command == "plan"
                     )
+                    if args.command == "prepare":
+                        print(image.goarch, image.skopeo_dir, sep="\t")
         except (
             OSError,
             ValueError,

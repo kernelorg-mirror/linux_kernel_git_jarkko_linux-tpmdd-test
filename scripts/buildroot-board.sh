@@ -137,8 +137,10 @@ export TARGET_DIR="${BOARD_DIR}/target" BR2_EXTERNAL_TPMDD_PATH="${PWD}/br2-exte
 : "${TPMDD_TARGET_IMGREF:?TPMDD_TARGET_IMGREF is required}"
 packages=(python3 "${PWD}/scripts/package-state.py")
 prepare_packages() {
-  "${packages[@]}" prepare --root "${PWD}" --board "${BOARD_DIR}" \
-    --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}"
+  local metadata
+  metadata=$("${packages[@]}" prepare --root "${PWD}" --board "${BOARD_DIR}" \
+    --source "${BUILDROOT_SRC_DIR}" -- "${make_args[@]}")
+  IFS=$'\t' read -r goarch skopeo_dir <<< "${metadata}"
 }
 
 signing_dir=
@@ -148,9 +150,8 @@ if [[ -n "${secrets_dir}" ]]; then
   # Use Buildroot's Go and the same vendored Sigstore library as Skopeo.
   prepare_packages
   make "${make_args[@]}" host-skopeo
-  skopeo_dir=$(make "${make_args[@]}" -s --no-print-directory printvars VARS=HOST_SKOPEO_DIR)
   GOPROXY=off GOTOOLCHAIN=local "${BOARD_DIR}/per-package/host-skopeo/host/bin/go" \
-    run -C "${skopeo_dir#HOST_SKOPEO_DIR=}" -mod=vendor "${PWD}/scripts/cosign-keys.go" "${secrets_dir}"
+    run -C "${skopeo_dir}" -mod=vendor "${PWD}/scripts/cosign-keys.go" "${secrets_dir}"
   private_keys=("${secrets_dir}"/key-*.private)
   public_keys=("${secrets_dir}"/key-*.pub)
   signing_dir="${secrets_dir}/policy"
@@ -257,10 +258,9 @@ rm -f "${state_dir}/build.json"
 TPMDD_SIGNING_DIR="${signing_dir}" make "${make_args[@]}"
 
 export BINARIES_DIR="${BOARD_DIR}/images" HOST_DIR="${BOARD_DIR}/host"
-goarch=$(make "${make_args[@]}" -s --no-print-directory printvars VARS=GO_GOARCH)
+oci_source="${BINARIES_DIR}/rootfs-oci-latest-${goarch}-linux.oci-image.tar"
 TPMDD_SIGNING_DIR="${signing_dir}" \
-  ./scripts/image-manifest.sh "${BINARIES_DIR}/rootfs-oci-latest-${goarch#GO_GOARCH=}-linux.oci-image.tar" \
-    "${private_keys[@]}"
+  ./scripts/image-manifest.sh "${oci_source}" "${private_keys[@]}"
 ./scripts/image-live-rootfs.sh
 ./scripts/image-live-media.sh
 
