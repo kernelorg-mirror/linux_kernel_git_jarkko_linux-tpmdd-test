@@ -8,6 +8,7 @@ import argparse
 import bisect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -84,7 +85,8 @@ _ACCUMULATOR_GLOBALS = frozenset(
 )
 
 
-class MakeVariable(NamedTuple):
+@dataclass(frozen=True, slots=True)
+class MakeVariable:
     flavor: str
     value: str
 
@@ -322,7 +324,8 @@ class MakeScanner:
             if name in resolved:
                 flavor, body = "simple", resolved[name]
             elif name in variables:
-                flavor, body = variables[name]
+                variable = variables[name]
+                flavor, body = variable.flavor, variable.value
             else:
                 flavor, body = "undefined", ""
             helpers.setdefault(name, {"value": body, "flavor": flavor})
@@ -434,6 +437,7 @@ class PackageCollector:
     @staticmethod
     def read_variables(path: Path) -> dict[str, MakeVariable]:
         variables: dict[str, MakeVariable] = {}
+        cached_variable = lru_cache(maxsize=1024)(MakeVariable)
         with path.open(encoding="utf-8") as source:
             for number, line in enumerate(source, 1):
                 row = json.loads(line)
@@ -447,7 +451,7 @@ class PackageCollector:
                 ):
                     raise ValueError(f"invalid Make definition at {path}:{number}")
                 name, flavor, value = row
-                variables[name] = MakeVariable(sys.intern(flavor), value)
+                variables[name] = cached_variable(sys.intern(flavor), value)
         if not variables:
             raise ValueError(f"empty Make definitions: {path}")
         return variables
