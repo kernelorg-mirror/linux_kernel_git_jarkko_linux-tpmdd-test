@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
@@ -97,6 +97,12 @@ class Recipe(TypedDict):
     raw: dict[str, str]
     definitions: dict[str, str]
     hooks: dict[str, dict[str, str]]
+
+
+class PackageInfo(TypedDict):
+    type: Literal["host", "target"]
+    virtual: bool
+    dependencies: list[str]
 
 
 class Package(TypedDict):
@@ -265,6 +271,37 @@ class MakeScanner:
             opaque,
         )
 
+    @staticmethod
+    def prefixed(names: Sequence[str], prefix: str) -> Iterator[str]:
+        """Yield the contiguous prefix matches in a sorted sequence."""
+        start = bisect.bisect_left(names, prefix)
+        for index in range(start, len(names)):
+            name = names[index]
+            if not name.startswith(prefix):
+                break
+            yield name
+
+    @classmethod
+    def package_definitions(
+        cls,
+        prefix: str,
+        package_prefixes: Sequence[str],
+        variables: Mapping[str, MakeVariable],
+        universe: Sequence[str],
+    ) -> dict[str, str]:
+        stem = f"{prefix}_"
+        excluded = (
+            f"{stem}FINAL_",
+            *(f"{other}_" for other in cls.prefixed(package_prefixes, stem)),
+        )
+        return {
+            key: variables[key].value
+            for key in cls.prefixed(universe, stem)
+            if key in variables
+            and not key.startswith(excluded)
+            and not key.endswith(("_DEPENDENCIES", "_RDEPENDENCIES"))
+        }
+
     @classmethod
     def helper_inputs(
         cls,
@@ -292,10 +329,7 @@ class MakeScanner:
             prefixes: frozenset[str], suffixes: frozenset[str]
         ) -> None:
             for pfx in prefixes:
-                position = bisect.bisect_left(universe, pfx)
-                while position < len(universe) and universe[position].startswith(pfx):
-                    queue.append((universe[position], (), 0, True))
-                    position += 1
+                queue.extend((item, (), 0, True) for item in cls.prefixed(universe, pfx))
             for sfx in suffixes:
                 matches = suffix_cache.get(sfx)
                 if matches is None:
@@ -557,9 +591,47 @@ class PackageCollector:
         }
         return [*make_args, "-C", str(source), f"O={board}", f"BR2_EXTERNAL={external}"], overrides
 
+    @staticmethod
+    def package_graph(output: str) -> dict[str, PackageInfo]:
+        upstream = json.loads(output)
+        if not isinstance(upstream, dict) or not upstream:
+            raise ValueError("Buildroot show-info did not return a package graph")
+        records: dict[str, PackageInfo] = {}
+        for name, info in upstream.items():
+            if not _NAME_RE.fullmatch(name) or not isinstance(info, dict):
+                raise ValueError(f"invalid upstream package metadata: {name!r}")
+            package_type = info.get("type")
+            if package_type == "rootfs":
+                continue
+            virtual = info.get("virtual")
+            if package_type not in ("host", "target") or not isinstance(virtual, bool):
+                raise ValueError(f"unsupported package type/virtual metadata: {name}")
+            dependencies = info.get("dependencies")
+            if not isinstance(dependencies, list) or not all(
+                isinstance(dep, str) for dep in dependencies
+            ):
+                raise ValueError(f"invalid package dependencies: {name}")
+            records[name] = cast(PackageInfo, info)
+        for name, record in records.items():
+            if any(dep not in records for dep in record["dependencies"]):
+                raise ValueError(f"incomplete package dependency graph: {name}")
+        return records
+
     @classmethod
     def collect(
         cls, root: Path, board: Path, source: Path, make_args: Sequence[str]
+    ) -> Snapshot:
+        with tempfile.TemporaryDirectory(prefix="tpmdd-package-state-") as temporary:
+            return cls.collect_snapshot(root, board, source, make_args, Path(temporary))
+
+    @classmethod
+    def collect_snapshot(
+        cls,
+        root: Path,
+        board: Path,
+        source: Path,
+        make_args: Sequence[str],
+        temporary: Path,
     ) -> Snapshot:
         root = root.resolve(strict=True)
         external = (root / "br2-external").resolve(strict=True)
@@ -573,82 +645,74 @@ class PackageCollector:
             make_args, external, board, source, linux
         )
         collector = Path(__file__).resolve().with_name("package-state.mk")
-        with tempfile.TemporaryDirectory(prefix="tpmdd-package-state-") as temporary:
-            result = subprocess.run(
-                [
-                    "make",
-                    *arguments,
-                    "--no-print-directory",
-                    "-s",
-                    "-f",
-                    str(source / "Makefile"),
-                    "-f",
-                    str(collector),
-                    f"TPMDD_PACKAGE_STATE_DIR={temporary}",
-                    "show-info",
-                ],
-                cwd=source,
-                text=True,
-                stdout=subprocess.PIPE,
-                check=True,
-                umask=0o022,
-            )
-            upstream = json.loads(result.stdout)
-            if not isinstance(upstream, dict) or not upstream:
-                raise ValueError("Buildroot show-info did not return a package graph")
-            globals_data = json.loads(
-                (Path(temporary) / "globals.json").read_text(encoding="utf-8")
-            )
-            if (
-                not isinstance(globals_data, dict)
-                or not all(isinstance(value, str) for value in globals_data.values())
-                or not globals_data.get("BR2_VERSION")
-            ):
-                raise ValueError("invalid Buildroot global metadata")
-            download = (
-                Path(globals_data["DL_DIR"]).resolve()
-                if globals_data.get("DL_DIR")
-                else None
-            )
-            normalize = cls.normalizer(root, external, board, source, download)
-            variables = cls.read_variables(Path(temporary) / "raw-definitions.jsonl")
-            records: dict[str, Recipe] = {}
-            for name, info in upstream.items():
-                if not _NAME_RE.fullmatch(name) or not isinstance(info, dict):
-                    raise ValueError(f"invalid upstream package metadata: {name!r}")
-                if info.get("type") == "rootfs":
-                    continue
-                if info.get("type") not in ("host", "target") or type(
-                    info.get("virtual")
-                ) is not bool:
-                    raise ValueError(f"unsupported package type/virtual metadata: {name}")
-                data = json.loads(
-                    (Path(temporary) / f"{name}.json").read_text(encoding="utf-8")
-                )
-                if not isinstance(data, dict) or data.pop("info", None) != {name: info}:
-                    raise ValueError(f"inconsistent package metadata: {name}")
-                for field in ("expanded", "raw", "hooks", "definitions"):
-                    if not isinstance(data.get(field), dict):
-                        raise ValueError(f"missing bounded {field} metadata: {name}")
-                if not all(
-                    isinstance(value, str)
-                    for field in ("expanded", "raw", "definitions")
-                    for value in data[field].values()
-                ):
-                    raise ValueError(f"invalid bounded inputs: {name}")
-                if not isinstance(data.get("prefix"), str) or not all(
-                    isinstance(hooks, dict)
-                    and all(isinstance(body, str) for body in hooks.values())
-                    for hooks in data["hooks"].values()
-                ):
-                    raise ValueError(f"invalid hook metadata: {name}")
-                records[name] = cast(Recipe, data)
+        show_info = subprocess.check_output(
+            [
+                "make",
+                *arguments,
+                "--no-print-directory",
+                "-s",
+                "-f",
+                str(source / "Makefile"),
+                "-f",
+                str(collector),
+                f"TPMDD_PACKAGE_STATE_DIR={temporary}",
+                "show-info",
+            ],
+            cwd=source,
+            text=True,
+            umask=0o022,
+        )
+        records = cls.package_graph(show_info)
 
-        packages: dict[str, Package] = {}
-        content_cache: dict[Path, str] = {}
+        def is_string_map(value: object) -> bool:
+            return isinstance(value, dict) and all(
+                isinstance(item, str) for item in value.values()
+            )
+
+        globals_data = json.loads((temporary / "globals.json").read_text(encoding="utf-8"))
+        if not is_string_map(globals_data) or not globals_data.get("BR2_VERSION"):
+            raise ValueError("invalid Buildroot global metadata")
+        download_dir = globals_data.get("DL_DIR")
+        download = Path(download_dir).resolve() if download_dir else None
+        normalize = cls.normalizer(root, external, board, source, download)
+        variables = cls.read_variables(temporary / "raw-definitions.jsonl")
         universe = list(variables)
         universe.extend(name for name in config if name not in variables)
         universe.sort()
+        package_prefixes = sorted(globals_data.pop("TPMDD_STATE_PACKAGE_PREFIXES").split())
+        if not package_prefixes or not all(_NAME_RE.fullmatch(p) for p in package_prefixes):
+            raise ValueError("invalid Buildroot package prefixes")
+
+        def read_recipe(name: str) -> Recipe:
+            data = json.loads((temporary / f"{name}.json").read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("prefix"), str):
+                raise ValueError(f"invalid package metadata: {name}")
+            for field in ("expanded", "raw", "hooks"):
+                if not isinstance(data.get(field), dict):
+                    raise ValueError(f"missing bounded {field} metadata: {name}")
+            prefix = data["prefix"]
+            definitions = MakeScanner.package_definitions(
+                prefix, package_prefixes, variables, universe
+            )
+            if (
+                definitions.get(f"{prefix}_NAME") != name
+                or definitions.get(f"{prefix}_TYPE") != records[name]["type"]
+            ):
+                raise ValueError(f"inconsistent package metadata: {name}")
+            if not is_string_map(data["expanded"]) or not is_string_map(data["raw"]):
+                raise ValueError(f"invalid bounded inputs: {name}")
+            if not all(is_string_map(hooks) for hooks in data["hooks"].values()):
+                raise ValueError(f"invalid hook metadata: {name}")
+            return {
+                "prefix": prefix,
+                "expanded": data["expanded"],
+                "raw": data["raw"],
+                "hooks": data["hooks"],
+                "definitions": definitions,
+            }
+
+        packages: dict[str, Package] = {}
+        content_cache: dict[Path, str] = {}
         suffix_cache: dict[str, list[str]] = {}
 
         def content(path: Path) -> list[str]:
@@ -660,18 +724,11 @@ class PackageCollector:
 
         # Only Linux incorporates its direct dependencies' normalized metadata.
         # Hash all other inputs immediately rather than retaining a second graph.
-        for name in records:
-            dependencies = upstream[name].get("dependencies")
-            if not isinstance(dependencies, list) or not all(
-                isinstance(dep, str) and dep in records for dep in dependencies
-            ):
-                raise ValueError(f"incomplete package dependency graph: {name}")
-        linux_deps = upstream["linux"]["dependencies"] if "linux" in records else []
+        linux_deps = records["linux"]["dependencies"] if "linux" in records else []
         dependency_metadata: dict[str, dict[str, object]] = {}
         for name in sorted(records, key=lambda name: name == "linux"):
-            data = records.pop(name)
-            info = upstream[name]
-            dependencies = info["dependencies"]
+            data = read_recipe(name)
+            info = records[name]
             pkgdir = info.get("package_dir")
             if not isinstance(pkgdir, str) or not pkgdir:
                 raise ValueError(f"missing package_dir: {name}")
@@ -786,7 +843,7 @@ class PackageCollector:
                 }
             packages[name] = {
                 "identity": cls.digest(pkg_inputs),
-                "dependencies": sorted(set(dependencies)),
+                "dependencies": sorted(set(info["dependencies"])),
                 "build_dirs": cls.build_dirs(info),
                 "virtual": info["virtual"],
                 "conservative": opaque,
