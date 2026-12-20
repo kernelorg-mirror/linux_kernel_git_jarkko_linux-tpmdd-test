@@ -22,6 +22,7 @@ ALL_CFLAGS = $(CFLAGS) -Wall -Wextra -Werror
 ALL_LDLIBS = $(LDLIBS) $(PKG_LIBS)
 
 .PHONY: all clean install help
+.DELETE_ON_ERROR:
 all: $(OUTPUT)/keygcbench
 
 $(OUTPUT):
