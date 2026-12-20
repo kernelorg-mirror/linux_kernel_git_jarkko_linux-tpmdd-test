@@ -4,19 +4,11 @@
 
 set -euo pipefail
 
-case "${1:-}" in
-  configure|build)
-    command=$1
-    ;;
-  *)
-    echo "usage: $0 <configure|build>" >&2
-    exit 1
-    ;;
-esac
-if (($# != 1)); then
+if (($# != 1)) || [[ $1 != configure && $1 != build ]]; then
   echo "usage: $0 <configure|build>" >&2
   exit 1
 fi
+command=$1
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export -n TPMDD_COSIGN_KEY_CMD
