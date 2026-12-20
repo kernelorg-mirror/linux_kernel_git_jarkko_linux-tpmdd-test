@@ -19,7 +19,7 @@ import stat
 import subprocess
 import sys
 import tempfile
-from typing import Literal, NamedTuple, TypedDict, cast
+from typing import Literal, NamedTuple, TypeGuard, TypedDict, cast
 
 from state import BuildState
 
@@ -100,7 +100,15 @@ class Recipe(TypedDict):
     hooks: dict[str, dict[str, str]]
 
 
-class PackageInfo(TypedDict):
+class PackageFiles(TypedDict, total=False):
+    hashes: list[str]
+    patches: list[str]
+
+
+class PackageInfo(PackageFiles):
+    name: str
+    package_dir: str
+    stamp_dir: str
     type: Literal["host", "target"]
     virtual: bool
     dependencies: list[str]
@@ -530,10 +538,8 @@ class PackageCollector:
         return path
 
     @staticmethod
-    def build_dirs(info: Mapping[str, object]) -> list[str]:
-        value = info.get("stamp_dir")
-        if not isinstance(value, str):
-            raise ValueError(f"missing or invalid stamp_dir: {info!r}")
+    def build_dirs(info: PackageInfo) -> list[str]:
+        value = info["stamp_dir"]
         if not value:
             if info["virtual"]:
                 return []
@@ -612,11 +618,21 @@ class PackageCollector:
             virtual = info.get("virtual")
             if package_type not in ("host", "target") or not isinstance(virtual, bool):
                 raise ValueError(f"unsupported package type/virtual metadata: {name}")
-            dependencies = info.get("dependencies")
-            if not isinstance(dependencies, list) or not all(
-                isinstance(dep, str) for dep in dependencies
+            raw_name = info.get("name")
+            if not isinstance(raw_name, str) or not _NAME_RE.fullmatch(raw_name):
+                raise ValueError(f"invalid upstream raw package name: {name}")
+            package_dir = info.get("package_dir")
+            if not isinstance(package_dir, str) or not package_dir:
+                raise ValueError(f"missing package_dir: {name}")
+            if not isinstance(info.get("stamp_dir"), str):
+                raise ValueError(f"missing or invalid stamp_dir: {name}")
+            for field, items in (
+                ("dependencies", info.get("dependencies")),
+                ("hashes", info.get("hashes", [])),
+                ("patches", info.get("patches", [])),
             ):
-                raise ValueError(f"invalid package dependencies: {name}")
+                if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+                    raise ValueError(f"invalid upstream {field}: {name}")
             records[name] = cast(PackageInfo, info)
         for name, record in records.items():
             if any(dep not in records for dep in record["dependencies"]):
@@ -670,7 +686,7 @@ class PackageCollector:
         )
         records = cls.package_graph(show_info)
 
-        def is_string_map(value: object) -> bool:
+        def is_string_map(value: object) -> TypeGuard[dict[str, str]]:
             return isinstance(value, dict) and all(
                 isinstance(item, str) for item in value.values()
             )
@@ -741,62 +757,35 @@ class PackageCollector:
         for name in sorted(records, key=lambda name: name == "linux"):
             data = read_recipe(name)
             info = records[name]
-            pkgdir = info.get("package_dir")
-            if not isinstance(pkgdir, str) or not pkgdir:
-                raise ValueError(f"missing package_dir: {name}")
-            recipe = cls.input_path(pkgdir, external, board, source)
+            recipe = cls.input_path(info["package_dir"], external, board, source)
             if not recipe.is_dir():
                 raise ValueError(f"package_dir is not a directory: {recipe}")
             inputs = [content(recipe)]
-            rawname = info.get("name")
-            if not isinstance(rawname, str) or not _NAME_RE.fullmatch(rawname):
-                raise ValueError(f"invalid upstream raw package name: {name}")
-            patches = external / "patches" / rawname
+            patches = external / "patches" / info["name"]
             if patches.exists():
                 inputs.append(content(patches))
-            for field in ("hashes", "patches"):
-                paths = info.get(field, [])
-                if not isinstance(paths, list) or not all(
-                    isinstance(path, str) for path in paths
-                ):
-                    raise ValueError(f"invalid upstream {field}: {name}")
+            for paths, board_relative in (
+                (info.get("hashes", []), False),
+                (info.get("patches", []), True),
+            ):
                 for value in paths:
                     if "://" in value:
                         continue
-                    inputs.append(
-                        content(
-                            cls.input_path(
-                                value,
-                                external,
-                                board,
-                                source,
-                                board_relative=field == "patches",
-                            )
-                        )
+                    path = cls.input_path(
+                        value, external, board, source, board_relative=board_relative
                     )
+                    inputs.append(content(path))
             expanded = data["expanded"]
             for field in _DATA_FIELDS:
                 for value in expanded.get(field, "").split():
-                    inputs.append(
-                        content(
-                            cls.input_path(
-                                value, external, board, source, trees=(linux,)
-                            )
-                        )
-                    )
+                    path = cls.input_path(value, external, board, source, trees=(linux,))
+                    inputs.append(content(path))
             override_srcdir = expanded.get("OVERRIDE_SRCDIR", "")
             if override_srcdir:
-                inputs.append(
-                    content(
-                        cls.input_path(
-                            override_srcdir,
-                            external,
-                            board,
-                            source,
-                            allow_external=True,
-                        )
-                    )
+                path = cls.input_path(
+                    override_srcdir, external, board, source, allow_external=True
                 )
+                inputs.append(content(path))
             elif expanded.get("SITE_METHOD") == "local" and expanded.get("SITE", ""):
                 inputs.append(
                     content(cls.input_path(expanded["SITE"], external, board, source))
