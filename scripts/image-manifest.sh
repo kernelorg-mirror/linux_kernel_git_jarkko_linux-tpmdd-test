@@ -23,17 +23,17 @@ trap 'exit 1' HUP INT TERM
 
 if (($#)); then
   : "${TPMDD_SIGNING_DIR:?Missing signing policy}"
-  skopeo="${HOST_DIR}/bin/skopeo"
+  skopeo=("${HOST_DIR}/bin/skopeo" --tmpdir "${work}")
   source_ref="oci-archive:${oci_source}:${image_ref}"
   for key in "$@"; do
-    "${skopeo}" --insecure-policy copy --preserve-digests \
+    "${skopeo[@]}" --insecure-policy copy --preserve-digests \
       --sign-by-sigstore-private-key "${key}" --sign-identity "${target_imgref}" \
       --sign-passphrase-file "${key%/*}/passphrase" "${source_ref}" "dir:${work}/next"
     rm -rf -- "${work}/image.signed"
     mv -T -- "${work}/next" "${work}/image.signed"
     source_ref="dir:${work}/image.signed"
   done
-  "${skopeo}" --policy "${TPMDD_SIGNING_DIR}/verify.json" copy --preserve-digests \
+  "${skopeo[@]}" --policy "${TPMDD_SIGNING_DIR}/verify.json" copy --preserve-digests \
     --remove-signatures "${source_ref}" "dir:${work}/verified"
   cp -R -- "${TPMDD_SIGNING_DIR}/cosign" "${work}/cosign"
 fi

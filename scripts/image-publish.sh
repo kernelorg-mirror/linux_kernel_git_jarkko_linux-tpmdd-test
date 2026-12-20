@@ -34,7 +34,8 @@ trap 'rm -rf -- "${work}"' EXIT
 trap 'exit 1' HUP INT TERM
 
 python3 scripts/image-policy.py "${work}" "${TPMDD_TARGET_IMGREF}" "${keys[@]}"
-copy=("${skopeo}" --policy "${work}/verify.json" --registries.d "${work}" copy --preserve-digests)
+copy=("${skopeo}" --tmpdir "${work}" --policy "${work}/verify.json"
+  --registries.d "${work}" copy --preserve-digests)
 "${copy[@]}" "dir:${signed}" "dir:${work}/verified"
 digest=$("${skopeo}" manifest-digest "${work}/verified/manifest.json")
 python3 - "${TPMDD_TARGET_IMGREF}" "${digest}" "${images}/image.manifest" <<'PY'
