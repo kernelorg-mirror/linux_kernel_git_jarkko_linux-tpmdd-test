@@ -18,7 +18,11 @@ BOOTC_DEPENDENCIES = \
 	util-linux \
 	zstd
 
-BOOTC_CARGO_BUILD_OPTS = --no-default-features --features bootc/install-to-disk
+BOOTC_CARGO_BUILD_OPTS = \
+	--package bootc \
+	--package bootc-initramfs-setup \
+	--package system-reinstall-bootc \
+	--no-default-features --features bootc/install-to-disk
 
 ifeq ($(BR2_PACKAGE_BOOTC_SELINUX),y)
 # selinux-sys uses bindgen to generate bindings from the target headers.
