@@ -8,10 +8,19 @@ import sys
 from pathlib import Path
 
 
+if len(sys.argv) < 4:
+    sys.exit(f"usage: {sys.argv[0]} <directory> <image:tag> <public-key>...")
+
 work = Path(sys.argv[1])
 reference = sys.argv[2]
 repo, _, tag = reference.rpartition(":")
-if not tag or "/" in tag or "/" not in repo or "@" in reference:
+if (
+    not re.fullmatch(r"\w[\w.-]{0,127}", tag, re.ASCII)
+    or "/" not in repo
+    or "" in repo.split("/")
+    or "@" in repo
+    or any(char.isspace() for char in repo)
+):
     sys.exit("TPMDD_TARGET_IMGREF must be a tagged registry reference")
 
 keys = work / "cosign"
