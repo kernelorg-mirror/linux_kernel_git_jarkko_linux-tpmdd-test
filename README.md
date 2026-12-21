@@ -22,9 +22,23 @@ For a Raspberry Pi, build a disk image instead:
 
     make build TPMDD_BOARD=tpmdd_arm64 TPMDD_COSIGN_KEY_CMD=
 
-Look for `tpmdd_x64.iso` or `tpmdd_arm64.img` in `build/<TPMDD_BOARD>/images/`.
-The same directory contains the OCI archive `image.tar`, the image metadata
-in `image.manifest` and the SSH client configuration `ssh_config`.
+Both commands build Core. Set `TPMDD_GNOME=1` to build the GNOME variant:
+
+    make build TPMDD_BOARD=tpmdd_x64 TPMDD_GNOME=1 TPMDD_COSIGN_KEY_CMD=
+
+The GNOME variant runs GNOME Shell 50 on Wayland with Mutter, GDM, Xwayland,
+Mesa, GLVND, PipeWire and the GNOME and GTK desktop portals.
+
+The output directory depends on the variant:
+
+- Core: `build/<TPMDD_BOARD>/images/`
+- GNOME: `build/<TPMDD_BOARD>-gnome/images/`
+
+Each contains `tpmdd_x64.iso` or `tpmdd_arm64.img`, the OCI archive `image.tar`,
+image metadata in `image.manifest` and the SSH configuration `ssh_config`.
+
+Use the same `TPMDD_GNOME` setting for `configure`, `build`, `publish`,
+`burn` and `ssh`. The variants share SDKs, ccache and downloads.
 
 To build both images in Docker, run:
 
@@ -63,10 +77,13 @@ After a signed build, log in with the board's Buildroot Skopeo and publish:
     build/tpmdd_x64/host/bin/skopeo login quay.io
     make publish TPMDD_BOARD=tpmdd_x64
 
-This verifies the signatures, uploads the image and signatures to
-`quay.io/tpmdd/tpmdd:latest` and checks the remote digest. It does not
-rebuild or need private keys. Publishing another board replaces the tag.
-If you set `TPMDD_TARGET_IMGREF` for the build, use the same value here.
+`make publish` verifies the signatures, uploads the image and its signatures,
+then checks the remote digest. It neither rebuilds nor requires private keys.
+
+Core publishes to `quay.io/tpmdd/core:latest` and GNOME to
+`quay.io/tpmdd/gnome:latest`. Publishing another board replaces the tag for
+that variant. If you set `TPMDD_TARGET_IMGREF` for the build, use the same
+value here.
 
 ## Boot
 
@@ -76,8 +93,9 @@ rebuild the image.
 
     make burn TPMDD_BOARD=tpmdd_x64 TPMDD_DEVICE=/dev/sdX
 
-Boot from the drive. On either live image, enter `tpmdd` at the login prompt
-without a password.
+Boot from the drive. Core prompts for a login: enter `tpmdd` without a
+password. GNOME live media log `tpmdd` into the Wayland desktop automatically.
+Use Ctrl+Alt+F2 for a text console.
 
 Direct root login is disabled. The live user can run `sudo -i` without a
 password. An installed system uses the account you created in the installer.
@@ -111,13 +129,9 @@ replace the default [root filesystem overlay](overlay). Set `TPMDD_FORCE=1`
 to run an incremental build even if the image is up to date.
 
 `TPMDD_VERSION` stays at `1`. The OCI digest identifies each build.
-`TPMDD_TARGET_IMGREF` defaults to `quay.io/tpmdd/tpmdd:latest`.
-
-Set `TPMDD_WAYLAND=1` to include the Wayland runtime. Login stays in text mode.
-
-    make build TPMDD_BOARD=tpmdd_x64 TPMDD_COSIGN_KEY_CMD= TPMDD_WAYLAND=1
-
-Both boards support `TPMDD_WAYLAND=1` with `make configure` and `make build`.
+`TPMDD_GNOME=1` replaces `TPMDD_WAYLAND=1` and applies
+[the shared GNOME fragment](configs/gnome.fragment) to either board.
+`VARIANT_ID` in `/etc/os-release` identifies the running variant.
 
 After changing Buildroot package options, run `make clean` before rebuilding.
 An incremental build can otherwise leave programs linked against incompatible

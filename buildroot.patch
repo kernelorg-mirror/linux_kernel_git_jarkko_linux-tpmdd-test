@@ -185,6 +185,12 @@ diff --git a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk b/pa
 +endif
 
  $(eval $(meson-package))
+diff --git a/package/highway/highway.mk b/package/highway/highway.mk
+--- a/package/highway/highway.mk
++++ b/package/highway/highway.mk
+@@ -35 +35 @@
+-ifeq ($(BR2_ARM_FPU_VFPV4),y)
++ifeq ($(BR2_arm)$(BR2_armeb)$(BR2_ARM_FPU_VFPV4),yy)
 diff --git a/package/libcurl/libcurl.mk b/package/libcurl/libcurl.mk
 --- a/package/libcurl/libcurl.mk
 +++ b/package/libcurl/libcurl.mk

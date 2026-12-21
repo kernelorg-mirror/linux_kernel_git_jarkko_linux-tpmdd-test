@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
+
+enable gdm.service
+enable getty@.service tty2 tty3 tty4 tty5 tty6
+enable NetworkManager.service
+disable systemd-networkd.service
+disable systemd-networkd-wait-online.service
+enable ModemManager.service
+enable avahi-daemon.service
+enable upower.service
+enable colord.service
+enable rtkit-daemon.service
+
+# Audio belongs to the user session.
+disable pipewire.*
+disable pipewire-pulse.*
+disable pipewire-manager.socket
+disable wireplumber.service
+disable pulseaudio.service

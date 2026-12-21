@@ -2,6 +2,7 @@
 
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2024-2026 Jarkko Sakkinen <jarkko@kernel.org>
+# Copyright (C) Opinsys Oy 2026
 
 set -euo pipefail
 
@@ -40,6 +41,7 @@ install -d -m 0755 "${TARGET_DIR}/usr/lib" "${TARGET_DIR}/etc"
 cat > "${TARGET_DIR}/usr/lib/os-release" <<OSREL
 NAME=tpmdd
 ID=tpmdd
+VARIANT_ID=${TPMDD_VARIANT:?TPMDD_VARIANT is required}
 VERSION="${tpmdd_version}"
 VERSION_ID=${tpmdd_version}
 PRETTY_NAME="linux-tpmdd ${tpmdd_version}"
@@ -129,12 +131,15 @@ ln -sfn /dev/null "${TARGET_DIR}/etc/systemd/system/bootc-fetch-apply-updates.ti
 find "${TARGET_DIR}/etc/systemd/system" -type l -regextype posix-extended \
   -regex '.*/Cu[[:alnum:]]{6}' -delete
 
-mkdir -p "${TARGET_DIR}/etc/systemd/system/getty.target.wants"
-for n in 1 2 3 4 5 6; do
-  ln -sfn /usr/lib/systemd/system/getty@.service \
-    "${TARGET_DIR}/etc/systemd/system/getty.target.wants/getty@tty${n}.service"
-done
-
+if [[ ${TPMDD_VARIANT} == gnome ]]; then
+  bash "${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd/gnome.sh"
+else
+  getty_wants="${TARGET_DIR}/etc/systemd/system/getty.target.wants"
+  mkdir -p "${getty_wants}"
+  for tty in tty{1..6}; do
+    ln -sfn /usr/lib/systemd/system/getty@.service "${getty_wants}/getty@${tty}.service"
+  done
+fi
 
 bootc_bin="${TARGET_DIR}/usr/bin/bootc"
 bootc_ldso="${TARGET_DIR}/lib/${ldso_name}"

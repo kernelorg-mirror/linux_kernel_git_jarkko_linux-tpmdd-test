@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
 
 set -euo pipefail
 
@@ -39,11 +40,15 @@ force=${TPMDD_FORCE:-0}
   echo 'TPMDD_FORCE must be 0 or 1' >&2
   exit 1
 }
-wayland=${TPMDD_WAYLAND:-0}
-[[ "${wayland}" == 0 || "${wayland}" == 1 ]] || {
-  echo 'TPMDD_WAYLAND must be 0 or 1' >&2
-  exit 1
-}
+base_defconfig="${PWD}/configs/${board}_defconfig"
+config_inputs=(--path "${base_defconfig}")
+fragment=
+overlays=${TPMDD_OVERLAY_DIR}
+if [[ "${TPMDD_VARIANT}" == gnome ]]; then
+  fragment="${PWD}/configs/gnome.fragment"
+  config_inputs+=(--path "${fragment}")
+  overlays+=" ${PWD}/br2-external/board/tpmdd/gnome-overlay"
+fi
 
 mkdir -p "$(dirname "${BUILDROOT_PATCH_LOCK}")"
 exec 9>"${BUILDROOT_PATCH_LOCK%.patch}.build"
@@ -62,7 +67,7 @@ make_args=(
   O="${BOARD_DIR}" BR2_EXTERNAL="${PWD}/br2-external" BR2_CCACHE_DIR="${CCACHE_DIR}"
   BR2_DL_DIR="${BUILDROOT_DL_DIR}" SDK_INSTALL_DIR="${SDK_INSTALL_DIR}"
   SDK_ARCHIVE_SHA256="$(<"${SDK_INSTALL_STAMP}")"
-  TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${TPMDD_OVERLAY_DIR}"
+  TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${overlays}"
   TPMDD_LINUX_DIR="${PWD}/linux"
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
   BR2_CCACHE=y
@@ -70,7 +75,7 @@ make_args=(
 
 configure_args=(
   key
-  --path "configs/${board}_defconfig"
+  "${config_inputs[@]}"
   --path br2-external/Config.in
   --path br2-external/external.desc
   --path "${BUILDROOT_PATCH_STAMP}"
@@ -80,7 +85,6 @@ configure_args=(
   --value "sdk=${SDK_INSTALL_DIR}"
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
-  --value "wayland=${wayland}"
 )
 shopt -s globstar nullglob
 for path in br2-external/package/**/Config.in; do
@@ -103,23 +107,26 @@ if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.js
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
   echo "${board}: applying configuration"
   rm -f "${state_dir}/build.json"
-  defconfig="${PWD}/configs/${board}_defconfig"
-  if [[ "${wayland}" == 1 ]]; then
+  if [[ -n "${fragment}" ]]; then
+    defconfig="${state_dir}/gnome_defconfig"
     (
-      merged=$(mktemp "${state_dir}/wayland_defconfig.XXXXXX")
+      merged=$(mktemp "${defconfig}.XXXXXX")
       trap 'rm -f -- "${merged}"' EXIT
-      {
-        cat "${defconfig}"
-        printf '\nBR2_PACKAGE_WAYLAND=y\n'
-      } > "${merged}"
-      mv -fT -- "${merged}" "${state_dir}/wayland_defconfig"
+      cat "${base_defconfig}" "${fragment}" > "${merged}"
+      mv -fT -- "${merged}" "${defconfig}"
     )
-    defconfig="${state_dir}/wayland_defconfig"
+  else
+    defconfig="${base_defconfig}"
   fi
   make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
-  if [[ "${wayland}" == 1 ]] && ! grep -qx 'BR2_PACKAGE_WAYLAND=y' "${BOARD_DIR}/.config"; then
-    echo "${board}: TPMDD_WAYLAND=1 did not enable BR2_PACKAGE_WAYLAND" >&2
-    exit 1
+  if [[ -n "${fragment}" ]]; then
+    while IFS= read -r option; do
+      [[ "${option}" == BR2_*=* ]] || continue
+      if ! grep -Fxq -- "${option}" "${BOARD_DIR}/.config"; then
+        echo "${board}: GNOME requires ${option}" >&2
+        exit 1
+      fi
+    done < "${fragment}"
   fi
   "${state[@]}" save "${state_dir}/configure.json" --key "${configure_key}" --path "${BOARD_DIR}/.config"
 fi
@@ -159,7 +166,7 @@ input_args=(
   --exclude '*.pyc'
   --path Makefile
   --path br2-external
-  --path configs
+  "${config_inputs[@]}"
   --path linux
   --path "${TPMDD_OVERLAY_DIR}"
   --path "${SDK_INSTALL_STAMP}"

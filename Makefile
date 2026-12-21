@@ -12,8 +12,18 @@ include br2-sdk/Makefile
 
 # Board settings
 TPMDD_VERSION			:= 1
-export TPMDD_TARGET_IMGREF	?= quay.io/tpmdd/tpmdd:latest
-TPMDD_WAYLAND			?= 0
+ifneq ($(origin TPMDD_WAYLAND),undefined)
+$(error TPMDD_WAYLAND was replaced by TPMDD_GNOME)
+endif
+TPMDD_GNOME			?= 0
+ifeq ($(TPMDD_GNOME),0)
+override TPMDD_VARIANT		:= core
+else ifeq ($(TPMDD_GNOME),1)
+override TPMDD_VARIANT		:= gnome
+else
+$(error TPMDD_GNOME must be 0 or 1)
+endif
+export TPMDD_TARGET_IMGREF	?= quay.io/tpmdd/$(TPMDD_VARIANT):latest
 
 # Directories
 OUTPUT_DIR_ABS			:= $(abspath $(OUTPUT_DIR))
@@ -22,14 +32,15 @@ TPMDD_OVERLAY_DIR		:= $(abspath $(TPMDD_OVERLAY))
 ifeq ($(wildcard $(TPMDD_OVERLAY_DIR)/.),)
 $(error TPMDD_OVERLAY=$(TPMDD_OVERLAY) is not a directory)
 endif
-BOARD_DIR			:= $(abspath $(OUTPUT_DIR)/$(TPMDD_BOARD))
+board_output			:= $(TPMDD_BOARD)$(if $(filter gnome,$(TPMDD_VARIANT)),-gnome)
+BOARD_DIR			:= $(OUTPUT_DIR_ABS)/$(board_output)
 STAMP_DIR			:= $(BOARD_DIR)/stamp
 
 # Board-specific Buildroot tree
 BUILDROOT_PATCH			:= $(CURDIR)/buildroot.patch
 BUILDROOT_PATCH_KEY		:= $(shell sha256sum $(BUILDROOT_PATCH) | cut -d' ' -f1)
 BUILDROOT_SRC_DIR		:= $(BOARD_DIR)/src/$(BUILDROOT_HASH)/buildroot-$(BUILDROOT_VERSION)
-BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(TPMDD_BOARD).patch
+BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(board_output).patch
 BUILDROOT_PATCH_STAMP		:= $(STAMP_DIR)/$(BUILDROOT_VERSION)/$(BUILDROOT_HASH)/$(BUILDROOT_PATCH_KEY)/patch
 
 # Board toolchain selection
@@ -57,13 +68,14 @@ endif
 
 IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
-export TPMDD_BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR TPMDD_WAYLAND
+export TPMDD_BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
+export TPMDD_GNOME TPMDD_VARIANT
 export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 
 # Require a build artifact, erroring with a build hint if missing.
 define require_artifact
   @if [ ! -f "$(1)" ]; then
-    echo "error: $(1) not found; run: make build TPMDD_BOARD=$(TPMDD_BOARD) TPMDD_COSIGN_KEY_CMD=" >&2
+    echo "error: $(1) not found; run: make build TPMDD_BOARD=$(TPMDD_BOARD) TPMDD_GNOME=$(TPMDD_GNOME) TPMDD_COSIGN_KEY_CMD=" >&2
     exit 2
   fi
 endef
@@ -94,7 +106,7 @@ endif
 list: ## List available defconfigs
 	@printf '%s\n' $(BOARDS)
 
-configure: ## Configure TPMDD_BOARD (TPMDD_WAYLAND=1 opts in)
+configure: ## Configure TPMDD_BOARD (Core by default, TPMDD_GNOME=1 for GNOME)
 build: ## Build TPMDD_BOARD (TPMDD_COSIGN_KEY_CMD= for unsigned, TPMDD_FORCE=1 to rebuild)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD -u TPMDD_PASSWORD_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")

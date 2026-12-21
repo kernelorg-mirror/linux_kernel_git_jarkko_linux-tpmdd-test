@@ -53,6 +53,9 @@ for defconfig in "${defconfigs[@]}"; do
   make build TPMDD_BOARD="${board}" OUTPUT_DIR="${output_dir}"
 
   if [[ "${output_dir}" != "${artifacts_dir}" ]]; then
+    if [[ ${TPMDD_GNOME:-0} == 1 ]]; then
+      board+=-gnome
+    fi
     install -d "${artifacts_dir}/${board}"
     rsync --archive --delete --filter='risk /images/cosign/***' \
       --filter='risk /images/image.signed/***' --filter='protect *' \

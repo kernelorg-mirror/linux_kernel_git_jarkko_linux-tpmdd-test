@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2024-2026 Jarkko Sakkinen <jarkko@kernel.org>
+# Copyright (C) Opinsys Oy 2026
 
 set -euo pipefail
 
@@ -27,6 +28,17 @@ if [[ "${1:-}" == --pack ]]; then
   install -d "${stage}/usr/share/tpmdd"
   sed "s/@OCI_DIGEST@/${digest}/" "${installer_config}" \
     > "${stage}/usr/share/tpmdd/installer.yaml"
+  if [[ ${TPMDD_VARIANT} == gnome ]]; then
+    live="${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd/gnome-live"
+    install -Dm644 "${live}/gdm-autologin" "${stage}/etc/pam.d/gdm-autologin"
+    install -Dm644 "${live}/gdm-custom.conf" "${stage}/etc/gdm/custom.conf"
+    install -Dm600 "${live}/tpmdd" "${stage}/var/lib/AccountsService/users/tpmdd"
+    # The passwordless live user cannot unlock a locked GNOME session.
+    dconf_dir="${stage}/etc/dconf"
+    install -d "${dconf_dir}/"{profile,db}
+    printf '%s\n' user-db:user system-db:local > "${dconf_dir}/profile/user"
+    "${HOST_DIR}/bin/dconf" compile "${dconf_dir}/db/local" "${live}/dconf"
+  fi
   grep -q '^PUU_INSTALL_CONFIG=' "${stage}/etc/environment" 2>/dev/null ||
     printf 'PUU_INSTALL_CONFIG=/usr/share/tpmdd/installer.yaml\n' \
       >> "${stage}/etc/environment"

@@ -136,7 +136,11 @@ CFG
   ln -s "${oci_archive}" "${stage}/payload/image.tar"
   ln -s "${manifest}" "${stage}/payload/image.manifest"
   boot_vfat="${work}/input/tpmdd_arm64.vfat"
-  truncate -s 4G "${boot_vfat}"
+  boot_vfat_size=4G
+  if [[ ${TPMDD_VARIANT} == gnome ]]; then
+    boot_vfat_size=8G
+  fi
+  truncate -s "${boot_vfat_size}" "${boot_vfat}"
   "${HOST_DIR}/sbin/mkfs.vfat" -F 32 -n TPMDD "${boot_vfat}"
   (
     cd "${stage}"
