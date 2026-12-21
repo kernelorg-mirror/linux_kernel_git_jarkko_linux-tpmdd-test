@@ -9,9 +9,17 @@ set -euo pipefail
 # shellcheck source=scripts/flatpak-snapshot.sh
 . "${BASH_SOURCE%/*}/flatpak-snapshot.sh"
 flatpak_snapshot_init
-manifest_refs=$(sed -E '/^[[:space:]]*(#|$)/d; s/[[:space:]]+#.*$//' "${manifest}")
+manifest_refs=$(sed -E '
+  s/(^|[[:space:]]+)#.*$//
+  s/^[[:space:]]+|[[:space:]]+$//g
+  /^$/d
+' "${manifest}")
 [[ -n "${manifest_refs}" ]] || flatpak_snapshot_error 'empty Flatpak manifest'
 mapfile -t refs <<< "${manifest_refs}"
+for app in "${refs[@]}"; do
+  [[ ${app} =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]] \
+    || flatpak_snapshot_error "invalid Flatpak application ID: ${app}"
+done
 
 mkdir -p "${cache_root}/.locks" "${cache_root}/cache/${TPMDD_TARGET_ARCH}"
 exec 9> "${cache_root}/.locks/${TPMDD_TARGET_ARCH}.${snapshot_input_key}"
@@ -31,14 +39,10 @@ mkdir -p "${FLATPAK_USER_DIR}"
 flatpak remote-add --user --if-not-exists flathub "${remote}"
 flatpak install --user --noninteractive --assumeyes --or-update \
   --arch="${TPMDD_TARGET_ARCH}" flathub "${refs[@]}"
-for app in "${refs[@]}"; do
-  [[ -d "${FLATPAK_USER_DIR}/app/${app}/${TPMDD_TARGET_ARCH}" ]] \
-    || flatpak_snapshot_error "missing Flatpak application: ${app}"
-done
 
-: > "${staging}/refs"
+declare -A installed_apps=()
 for kind in app runtime; do
-  flatpak list --user "--${kind}" --all --columns=ref:f |
+  installed_refs=$(flatpak list --user "--${kind}" --all --columns=ref:f)
   while IFS= read -r partial_ref; do
     [ -n "${partial_ref}" ] || continue
     ref="${kind}/${partial_ref}"
@@ -47,10 +51,16 @@ for kind in app runtime; do
     commit=$(flatpak info --user --show-commit "${ref}")
     [[ "${commit}" =~ ^[0-9a-f]{64}$ ]] \
       || { echo "invalid Flatpak commit for ${ref}: ${commit}" >&2; exit 1; }
-    printf '%s\t%s\n' "${ref}" "${commit}" >> "${staging}/refs"
-  done
+    if [[ ${kind} == app ]]; then
+      installed_apps[${partial_ref%%/*}]=1
+    fi
+    printf '%s\t%s\n' "${ref}" "${commit}"
+  done <<< "${installed_refs}"
+done > "${staging}/refs"
+for app in "${refs[@]}"; do
+  [[ ${installed_apps[$app]:-} == 1 && -d "${FLATPAK_USER_DIR}/app/${app}/${TPMDD_TARGET_ARCH}" ]] \
+    || flatpak_snapshot_error "missing Flatpak application: ${app}"
 done
-[ -s "${staging}/refs" ] || { echo 'Flatpak refresh installed no refs' >&2; exit 1; }
 LC_ALL=C sort -u -o "${staging}/refs" "${staging}/refs"
 [ -d "${staging}/flatpak/repo" ] || { echo 'Flatpak refresh created no repository' >&2; exit 1; }
 [ "$(flatpak_snapshot_input_key "${snapshot_source}")" = "${snapshot_input_key}" ] \
