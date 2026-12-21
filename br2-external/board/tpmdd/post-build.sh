@@ -12,9 +12,12 @@ set -euo pipefail
 : "${BR2_EXTERNAL_TPMDD_PATH:?BR2_EXTERNAL_TPMDD_PATH must be set by Buildroot}"
 TPMDD_ARCH=${2:?architecture argument required (x64 or arm64)}
 
-kver=$(basename "$(find "${TARGET_DIR}/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d \
-  | sort -V | tail -n1)")
-test -n "${kver}"
+modules_dir="${TARGET_DIR}/usr/lib/modules"
+kver=$(find "${modules_dir}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)
+if [[ -z "${kver}" ]]; then
+  echo "No kernel modules found in ${modules_dir}" >&2
+  exit 1
+fi
 
 case "${TPMDD_ARCH}" in
   x64)
@@ -33,7 +36,7 @@ case "${TPMDD_ARCH}" in
     ;;
 esac
 
-install -Dm644 "${kernel}" "${TARGET_DIR}/usr/lib/modules/${kver}/vmlinuz"
+install -Dm644 "${kernel}" "${modules_dir}/${kver}/vmlinuz"
 
 # bootc container identity
 tpmdd_version="${TPMDD_VERSION:?TPMDD_VERSION is required}"
