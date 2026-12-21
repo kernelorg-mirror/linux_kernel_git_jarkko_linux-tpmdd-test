@@ -346,6 +346,19 @@ index a737dc0..6bb8eab 100644
 -endif
  
  $(eval $(autotools-package))
+diff --git a/package/libxmlb/libxmlb.mk b/package/libxmlb/libxmlb.mk
+--- a/package/libxmlb/libxmlb.mk
++++ b/package/libxmlb/libxmlb.mk
+@@ -37 +37,9 @@
++HOST_LIBXMLB_DEPENDENCIES = host-libglib2
++HOST_LIBXMLB_CONF_OPTS = \
++	-Dgtkdoc=false \
++	-Dtests=false \
++	-Dintrospection=false \
++	-Dzstd=disabled \
++	-Dlzma=disabled
+ $(eval $(meson-package))
++$(eval $(host-meson-package))
 diff --git a/package/linux-tools/linux-tool-selftests.mk.in b/package/linux-tools/linux-tool-selftests.mk.in
 --- a/package/linux-tools/linux-tool-selftests.mk.in
 +++ b/package/linux-tools/linux-tool-selftests.mk.in
