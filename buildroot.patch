@@ -378,6 +378,26 @@ diff --git a/package/libostree/libostree.mk b/package/libostree/libostree.mk
 -endif
  
  $(eval $(autotools-package))
+diff --git a/package/librsvg/librsvg.mk b/package/librsvg/librsvg.mk
+--- a/package/librsvg/librsvg.mk
++++ b/package/librsvg/librsvg.mk
+@@ -13,0 +14 @@
++	CARGO_HOME=$(BR_CARGO_HOME) \
+@@ -15 +16,13 @@
+-LIBRSVG_CONF_OPTS = --disable-pixbuf-loader --disable-tools
++LIBRSVG_MAKE_ENV = \
++	CARGO_HOME=$(BR_CARGO_HOME) \
++	CARGO_TARGET_$(call UPPERCASE,$(RUSTC_TARGET_NAME))_LINKER=$(TARGET_CROSS)gcc
++HOST_LIBRSVG_CONF_ENV = CARGO_HOME=$(BR_CARGO_HOME)
++HOST_LIBRSVG_MAKE_ENV = CARGO_HOME=$(BR_CARGO_HOME)
++LIBRSVG_CONF_OPTS = --enable-pixbuf-loader --disable-tools
++LIBRSVG_PIXBUF_BINARY_DIR = /usr/lib/gdk-pixbuf-2.0/2.10.0
++LIBRSVG_PIXBUF_LOADER_DIR = $(LIBRSVG_PIXBUF_BINARY_DIR)/loaders
++LIBRSVG_PIXBUF_INSTALL_OPTS = \
++	gdk_pixbuf_binarydir=$(LIBRSVG_PIXBUF_BINARY_DIR) \
++	gdk_pixbuf_moduledir=$(LIBRSVG_PIXBUF_LOADER_DIR)
++LIBRSVG_INSTALL_STAGING_OPTS = DESTDIR=$(STAGING_DIR) $(LIBRSVG_PIXBUF_INSTALL_OPTS) install
++LIBRSVG_INSTALL_TARGET_OPTS = DESTDIR=$(TARGET_DIR) $(LIBRSVG_PIXBUF_INSTALL_OPTS) install
 diff --git a/package/libxmlb/libxmlb.mk b/package/libxmlb/libxmlb.mk
 --- a/package/libxmlb/libxmlb.mk
 +++ b/package/libxmlb/libxmlb.mk
