@@ -507,6 +507,11 @@ diff --git a/package/systemd/systemd.mk b/package/systemd/systemd.mk
 +
  $(eval $(meson-package))
  $(eval $(host-meson-package))
+diff --git a/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk b/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
+--- a/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
++++ b/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
+@@ -14,0 +15 @@
++$(eval $(host-meson-package))
 diff --git a/package/x11r7/xwayland/xwayland.mk b/package/x11r7/xwayland/xwayland.mk
 --- a/package/x11r7/xwayland/xwayland.mk
 +++ b/package/x11r7/xwayland/xwayland.mk
