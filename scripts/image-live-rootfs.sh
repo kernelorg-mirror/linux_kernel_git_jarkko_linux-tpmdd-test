@@ -57,9 +57,10 @@ seeds:
     liveStore: /var/lib/flatpak
 YAML
   fi
-  grep -q '^PUU_INSTALL_CONFIG=' "${stage}/etc/environment" 2>/dev/null ||
-    printf 'PUU_INSTALL_CONFIG=/usr/share/tpmdd/installer.yaml\n' \
-      >> "${stage}/etc/environment"
+  environment="${stage}/etc/environment"
+  if [[ ! -e ${environment} ]] || ! grep -q '^PUU_INSTALL_CONFIG=' "${environment}"; then
+    printf 'PUU_INSTALL_CONFIG=/usr/share/tpmdd/installer.yaml\n' >> "${environment}"
+  fi
   pam_config="${stage}/etc/pam.d/system-auth"
   test -f "${pam_config}"
   grep -q pam_env.so "${pam_config}" ||
