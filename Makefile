@@ -38,7 +38,7 @@ STAMP_DIR			:= $(BOARD_DIR)/stamp
 
 # Board-specific Buildroot tree
 BUILDROOT_PATCH			:= $(CURDIR)/buildroot.patch
-BUILDROOT_PATCH_KEY		:= $(shell sha256sum $(BUILDROOT_PATCH) | cut -d' ' -f1)
+BUILDROOT_PATCH_KEY		:= $(firstword $(shell sha256sum -- "$(BUILDROOT_PATCH)"))
 BUILDROOT_SRC_DIR		:= $(BOARD_DIR)/src/$(BUILDROOT_HASH)/buildroot-$(BUILDROOT_VERSION)
 BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(board_output).patch
 BUILDROOT_PATCH_STAMP		:= $(STAMP_DIR)/$(BUILDROOT_VERSION)/$(BUILDROOT_HASH)/$(BUILDROOT_PATCH_KEY)/patch
@@ -92,6 +92,12 @@ default: help
 ifneq ($(filter $(board_targets),$(MAKECMDGOALS)),)
   ifndef TPMDD_BOARD
     $(error TPMDD_BOARD is required, e.g.: TPMDD_BOARD=tpmdd_x64)
+  endif
+endif
+
+ifneq ($(filter configure build,$(MAKECMDGOALS)),)
+  ifeq ($(BUILDROOT_PATCH_KEY),)
+    $(error cannot hash $(BUILDROOT_PATCH))
   endif
 endif
 
