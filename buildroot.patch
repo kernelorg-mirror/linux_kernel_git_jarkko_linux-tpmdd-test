@@ -158,6 +158,20 @@ index 48b34bc..879b893 100644
  # There is nothing to build for edk2-non-osi. All we need to do is to copy
  # the selected description files to staging, for other packages to build with.
  define EDK2_NON_OSI_INSTALL_STAGING_CMDS
+diff --git a/package/libcurl/libcurl.mk b/package/libcurl/libcurl.mk
+--- a/package/libcurl/libcurl.mk
++++ b/package/libcurl/libcurl.mk
+@@ -197 +197,9 @@ HOST_LIBCURL_CONF_OPTS = \
+-	--without-libpsl
++	--without-libpsl \
++	--without-brotli \
++	--without-zstd \
++	--without-libidn2 \
++	--without-libssh \
++	--without-libssh2 \
++	--without-librtmp \
++	--without-libgsasl \
++	--without-nghttp2
 diff --git a/package/libostree/Config.in b/package/libostree/Config.in
 index 49eed65..c4188e3 100644
 --- a/package/libostree/Config.in
