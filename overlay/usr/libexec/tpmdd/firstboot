@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
 
 import json
 import os
@@ -7,6 +8,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypeGuard, TypedDict, cast
 
 IDENTITY = Path("/var/lib/puu/identity.json")
 MAX_IDENTITY_SIZE = 64 * 1024
@@ -16,8 +18,26 @@ class ProvisionError(Exception):
     pass
 
 
+class PrivilegedRecord(TypedDict):
+    hashedPassword: list[str]
+
+
+class StagedIdentity(TypedDict):
+    userName: str
+    shell: str
+    homeDirectory: str
+    storage: str
+    imagePath: str
+    memberOf: list[str]
+    privileged: PrivilegedRecord
+
+
+def is_string_list(value: object) -> TypeGuard[list[str]]:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
 def homectl(
-    arguments: list[str], *, identity: dict[str, object] | None = None
+    arguments: list[str], *, identity: StagedIdentity | None = None
 ) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["/usr/bin/homectl", "--no-pager", "--no-ask-password", *arguments],
@@ -31,7 +51,7 @@ def homectl(
     )
 
 
-def verify_record(actual: dict[str, object], expected: dict[str, object]) -> None:
+def verify_record(actual: dict[str, object], expected: StagedIdentity) -> None:
     machine_id = Path("/etc/machine-id").read_text().strip()
     bindings = actual.get("binding", {})
     if not isinstance(bindings, dict):
@@ -43,51 +63,74 @@ def verify_record(actual: dict[str, object], expected: dict[str, object]) -> Non
         value = actual.get(key)
         if key in ("storage", "homeDirectory", "imagePath"):
             value = binding.get(key, value)
-        if value != expected[key]:
+        if value != expected.get(key):
             raise ProvisionError(f"homed identity differs in {key}")
     groups = actual.get("memberOf", [])
-    expected_groups = expected["memberOf"]
-    if not isinstance(groups, list) or not isinstance(expected_groups, list):
+    if not is_string_list(groups):
         raise ProvisionError("invalid homed supplementary groups")
-    if set(groups) != set(expected_groups):
+    if set(groups) != set(expected["memberOf"]):
         raise ProvisionError("homed identity has different supplementary groups")
-    privileged = actual["privileged"]
-    expected_privileged = expected["privileged"]
-    if not isinstance(privileged, dict) or not isinstance(expected_privileged, dict):
+    privileged = actual.get("privileged")
+    if not isinstance(privileged, dict):
         raise ProvisionError("invalid homed privileged record")
-    if privileged["hashedPassword"] != expected_privileged["hashedPassword"]:
+    if privileged.get("hashedPassword") != expected["privileged"]["hashedPassword"]:
         raise ProvisionError("homed identity has different password credentials")
 
 
-def main() -> None:
-    if os.geteuid() != 0:
-        raise ProvisionError("firstboot provisioning requires root")
+def read_identity() -> tuple[StagedIdentity, os.stat_result] | None:
     try:
-        metadata = IDENTITY.lstat()
-    except FileNotFoundError:
-        return
-    if (
-        not stat.S_ISREG(metadata.st_mode)
-        or metadata.st_uid != 0
-        or stat.S_IMODE(metadata.st_mode) != 0o600
-        or metadata.st_size > MAX_IDENTITY_SIZE
-    ):
-        raise ProvisionError(
-            "staged identity must be a root-owned private regular file"
+        staging = open(
+            IDENTITY, "rb",
+            opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK),
         )
-    with IDENTITY.open("rb") as staging:
+    except FileNotFoundError:
+        return None
+    with staging:
+        metadata = os.fstat(staging.fileno())
+        if (
+            not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_uid != 0
+            or stat.S_IMODE(metadata.st_mode) != 0o600
+            or metadata.st_size > MAX_IDENTITY_SIZE
+        ):
+            raise ProvisionError(
+                "staged identity must be a root-owned private regular file"
+            )
         data = staging.read(metadata.st_size + 1)
     if len(data) != metadata.st_size:
         raise ProvisionError("staged identity size changed while reading")
     identity = json.loads(data)
     del data
-    if not isinstance(identity, dict) or not isinstance(identity.get("userName"), str):
+    if not isinstance(identity, dict):
         raise ProvisionError("invalid staged identity")
+    username = identity.get("userName")
+    if not isinstance(username, str) or not username or username.startswith("-"):
+        raise ProvisionError("invalid staged user name")
     identity.pop("preferredSessionLauncher", None)
-    username = identity["userName"]
     with open("/etc/passwd", encoding="utf-8") as passwd:
         if any(line.split(":", 1)[0] == username for line in passwd):
             raise ProvisionError("refusing to shadow an existing local account")
+    for key in ("shell", "homeDirectory", "storage", "imagePath"):
+        if not isinstance(identity.get(key), str):
+            raise ProvisionError(f"invalid staged {key}")
+    if not is_string_list(identity.get("memberOf")):
+        raise ProvisionError("invalid staged supplementary groups")
+    privileged = identity.get("privileged")
+    if not isinstance(privileged, dict):
+        raise ProvisionError("invalid staged privileged record")
+    if not is_string_list(privileged.get("hashedPassword")):
+        raise ProvisionError("invalid staged password credentials")
+    return cast(StagedIdentity, identity), metadata
+
+
+def main() -> None:
+    if os.geteuid() != 0:
+        raise ProvisionError("firstboot provisioning requires root")
+    staged = read_identity()
+    if staged is None:
+        return
+    identity, metadata = staged
+    username = identity["userName"]
     result = homectl(["inspect", "--json=short", username])
     if result.returncode != 0:
         result = homectl(["create", "--identity=-"], identity=identity)
@@ -100,6 +143,12 @@ def main() -> None:
     if not isinstance(actual, dict):
         raise ProvisionError("invalid homed identity")
     verify_record(actual, identity)
+    current = IDENTITY.lstat()
+    if (
+        not os.path.samestat(metadata, current)
+        or current.st_ctime_ns != metadata.st_ctime_ns
+    ):
+        raise ProvisionError("staged identity changed during provisioning")
     IDENTITY.unlink()
     print("linux-tpmdd: firstboot homed identity provisioned")
 
