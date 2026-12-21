@@ -507,6 +507,19 @@ diff --git a/package/systemd/systemd.mk b/package/systemd/systemd.mk
 +
  $(eval $(meson-package))
  $(eval $(host-meson-package))
+diff --git a/package/x11r7/xwayland/xwayland.mk b/package/x11r7/xwayland/xwayland.mk
+--- a/package/x11r7/xwayland/xwayland.mk
++++ b/package/x11r7/xwayland/xwayland.mk
+@@ -40,6 +40,9 @@ endif
+ ifeq ($(BR2_PACKAGE_HAS_LIBGL),y)
+ XWAYLAND_CONF_OPTS += -Dglx=true
+ XWAYLAND_DEPENDENCIES += libgl
++ifeq ($(BR2_PACKAGE_MESA3D),y)
++XWAYLAND_DEPENDENCIES += mesa3d
++endif
+ else
+ XWAYLAND_CONF_OPTS += -Dglx=false
+ endif
 diff --git a/support/download/git b/support/download/git
 index fdc0060..fa9d65a 100755
 --- a/support/download/git
