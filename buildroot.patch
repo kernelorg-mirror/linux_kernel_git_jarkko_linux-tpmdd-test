@@ -199,6 +199,39 @@ diff --git a/package/libcurl/libcurl.mk b/package/libcurl/libcurl.mk
 +	--without-librtmp \
 +	--without-libgsasl \
 +	--without-nghttp2
+diff --git a/package/libical/Config.in b/package/libical/Config.in
+--- a/package/libical/Config.in
++++ b/package/libical/Config.in
+@@ -3,0 +4,2 @@
++	depends on BR2_TOOLCHAIN_HAS_THREADS # libglib2
++	depends on BR2_USE_MMU # libglib2
+@@ -5,0 +8,2 @@
++	select BR2_PACKAGE_LIBGLIB2
++	select BR2_PACKAGE_LIBXML2
+@@ -13 +17,2 @@
+-comment "libical needs a toolchain w/ C++, dynamic library, wchar"
++comment "libical needs a toolchain w/ C++, dynamic library, wchar, threads"
++	depends on BR2_USE_MMU
+@@ -15 +20 @@
+-		BR2_STATIC_LIBS
++		!BR2_TOOLCHAIN_HAS_THREADS || BR2_STATIC_LIBS
+diff --git a/package/libical/libical.mk b/package/libical/libical.mk
+--- a/package/libical/libical.mk
++++ b/package/libical/libical.mk
+@@ -18 +18 @@
+-LIBICAL_DEPENDENCIES = host-perl
++LIBICAL_DEPENDENCIES = host-perl host-libical libglib2 libxml2
+@@ -25 +25 @@
+-	-DLIBICAL_GLIB=OFF \
++	-DLIBICAL_GLIB=ON \
+@@ -31,0 +32,5 @@
++HOST_LIBICAL_DEPENDENCIES = host-perl host-libglib2 host-libxml2
++HOST_LIBICAL_CONF_OPTS := $(LIBICAL_CONF_OPTS)
++LIBICAL_CONF_OPTS += \
++	-DIMPORT_ICAL_GLIB_SRC_GENERATOR=$(HOST_DIR)/lib/cmake/LibIcal/IcalGlibSrcGenerator.cmake
++
+@@ -32,0 +38 @@
++$(eval $(host-cmake-package))
 diff --git a/package/libostree/Config.in b/package/libostree/Config.in
 index 49eed65..c4188e3 100644
 --- a/package/libostree/Config.in
