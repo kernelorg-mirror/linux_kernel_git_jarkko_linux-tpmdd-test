@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
 
 BR_PATH = "$(HOST_DIR)/bin:$(HOST_DIR)/sbin:<system-path>"
 TPMDD_STATE_EXPANDED_FIELDS := VERSION DL_VERSION SOURCE SITE SITE_METHOD PATCH \
@@ -37,15 +38,13 @@ TPMDD_STATE_GLOBAL_FIELDS := BR2_VERSION BR2_VERSION_EPOCH SOURCE_DATE_EPOCH \
 	PACKAGES_SELINUX_MODULES PACKAGES_SELINUX_EXTRA_MODULES_DIRS
 
 TPMDD_STATE_PACKAGE_PREFIXES := $(foreach pkg,$(PACKAGES_ALL),$(call UPPERCASE,$(pkg)))
-TPMDD_STATE_VARIABLE_NAMES := $(sort $(foreach v,$(.VARIABLES),$(if $(filter-out environment% default automatic,$(origin $(v))),$(v))))
 
-# Keep each definition on its own JSON line. Running clean-json over the
-# entire Make database would allocate several full copies of the output.
-TPMDD_STATE_HELPERS := $(filter-out TPMDD_STATE_% TPMDD_PACKAGE_STATE_DIR \
+TPMDD_STATE_HELPERS := $(sort $(filter-out TPMDD_STATE_% TPMDD_PACKAGE_STATE_DIR \
 	MAKEFLAGS MFLAGS MAKELEVEL MAKE_TERMOUT MAKE_TERMERR DATE BR2_LOCALVERSION \
 	BR2_VERSION_FULL BR2_VERSION_GIT_EPOCH CUR_UMASK BR_ORIG_UMASK \
 	-*-command-variables-*- -*-eval-flags-*- -%-command-variables-%-,\
-	$(TPMDD_STATE_VARIABLE_NAMES))
+	$(foreach v,$(.VARIABLES),\
+		$(if $(filter-out environment% default automatic,$(origin $(v))),$(v)))))
 
 define tpmdd-state-package
 $(file >$(TPMDD_PACKAGE_STATE_DIR)/$(1).json,$(call clean-json,{ \
@@ -71,11 +70,12 @@ show-info: tpmdd-package-state
 tpmdd-package-state:
 	$(if $(TPMDD_PACKAGE_STATE_DIR),,$(error TPMDD_PACKAGE_STATE_DIR is required))
 	$(tpmdd-state-globals)
-	$(file >$(TPMDD_PACKAGE_STATE_DIR)/raw-definitions.jsonl,\
-		$(foreach TPMDD_STATE_VAR,$(TPMDD_STATE_HELPERS),\
+	$(file >$(TPMDD_PACKAGE_STATE_DIR)/raw-definitions.jsonl)
+	$(foreach TPMDD_STATE_VAR,$(TPMDD_STATE_HELPERS),\
+		$(file >>$(TPMDD_PACKAGE_STATE_DIR)/raw-definitions.jsonl,\
 			[$(call mk-json-str,$(TPMDD_STATE_VAR))$(comma)\
 			"$(flavor $(TPMDD_STATE_VAR))"$(comma)\
-			$(call mk-json-str,$(value $(TPMDD_STATE_VAR)))]$(sep)))
+			$(call mk-json-str,$(value $(TPMDD_STATE_VAR)))]))
 	$(foreach pkg,$(sort $(SHOW_INFO_PACKAGES)),\
 		$(if $(filter target host,$($(call UPPERCASE,$(pkg))_TYPE)),\
 			$(call tpmdd-state-package,$(pkg))))
