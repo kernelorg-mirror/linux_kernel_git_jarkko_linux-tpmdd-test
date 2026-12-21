@@ -12,15 +12,6 @@ TOOLBX_LICENSE_FILES = COPYING
 TOOLBX_DEPENDENCIES = host-go shadow
 TOOLBX_EXCLUDES = .env .env.invalid
 
-# ELF interpreter path on the target. At runtime inside a toolbox container
-# the host root is visible under /run/host, so the interpreter and rpath are
-# prefixed accordingly.
-ifeq ($(BR2_x86_64),y)
-TOOLBX_DYNAMIC_LINKER = /lib/ld-linux-x86-64.so.2
-else ifeq ($(BR2_aarch64),y)
-TOOLBX_DYNAMIC_LINKER = /lib/ld-linux-aarch64.so.1
-endif
-
 TOOLBX_GO_ENV = \
 	CGO_ENABLED=1 \
 	CGO_CFLAGS="$(TARGET_CFLAGS)" \
