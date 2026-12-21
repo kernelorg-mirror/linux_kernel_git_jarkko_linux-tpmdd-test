@@ -158,6 +158,33 @@ index 48b34bc..879b893 100644
  # There is nothing to build for edk2-non-osi. All we need to do is to copy
  # the selected description files to staging, for other packages to build with.
  define EDK2_NON_OSI_INSTALL_STAGING_CMDS
+diff --git a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
+--- a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
++++ b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
+@@ -1,2 +1,2 @@
+-# From https://download.gnome.org/sources/gsettings-desktop-schemas/45/gsettings-desktop-schemas-45.0.sha256sum
+-sha256  365c8d04daf79b38c8b3dc9626349a024f9e4befdd31fede74b42f7a9fbe0ae2  gsettings-desktop-schemas-45.0.tar.xz
++# From https://download.gnome.org/sources/gsettings-desktop-schemas/50/gsettings-desktop-schemas-50.1.sha256sum
++sha256  0a2aa25082672585d16fcdab61c7b0e33f035fb87476505c794f29565afa485b  gsettings-desktop-schemas-50.1.tar.xz
+diff --git a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
+--- a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
++++ b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
+@@ -7,2 +7,2 @@
+-GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR = 45
+-GSETTINGS_DESKTOP_SCHEMAS_VERSION = $(GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR).0
++GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR = 50
++GSETTINGS_DESKTOP_SCHEMAS_VERSION = $(GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR).1
+@@ -14,4 +14,10 @@
+ GSETTINGS_DESKTOP_SCHEMAS_LICENSE_FILES = COPYING
++
++ifeq ($(BR2_PACKAGE_GOBJECT_INTROSPECTION),y)
++GSETTINGS_DESKTOP_SCHEMAS_DEPENDENCIES += gobject-introspection
++GSETTINGS_DESKTOP_SCHEMAS_CONF_OPTS = -Dintrospection=true
++else
+ GSETTINGS_DESKTOP_SCHEMAS_CONF_OPTS = -Dintrospection=false
++endif
+
+ $(eval $(meson-package))
 diff --git a/package/libcurl/libcurl.mk b/package/libcurl/libcurl.mk
 --- a/package/libcurl/libcurl.mk
 +++ b/package/libcurl/libcurl.mk
