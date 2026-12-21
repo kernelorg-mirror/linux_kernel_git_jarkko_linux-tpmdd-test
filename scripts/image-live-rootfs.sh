@@ -20,7 +20,13 @@ if [[ "${1:-}" == --pack ]]; then
   sed -i '1iPermitRootLogin no\nAuthenticationMethods publickey' "${stage}/etc/ssh/sshd_config"
   "${BUILDROOT_SRC_DIR}/support/scripts/mkusers" \
     "${BR2_EXTERNAL_TPMDD_PATH}/board/tpmdd/live-users.txt" "${stage}" >/dev/null
-  IFS=: read -r uid gid < <(awk -F: '$1 == "tpmdd" { print $3 ":" $4 }' "${stage}/etc/passwd")
+  ids=$(awk -F: '$1 == "tpmdd" { print $3 ":" $4 }' "${stage}/etc/passwd")
+  if [[ ! ${ids} =~ ^([1-9][0-9]*):([1-9][0-9]*)$ ]]; then
+    echo 'Expected one non-root tpmdd account in the live rootfs' >&2
+    exit 1
+  fi
+  uid=${BASH_REMATCH[1]}
+  gid=${BASH_REMATCH[2]}
   home="${stage}/var/home/tpmdd"
   install -d -m 0700 -o "${uid}" -g "${gid}" "${home}" "${home}/.ssh"
   install -m 0600 -o "${uid}" -g "${gid}" \
