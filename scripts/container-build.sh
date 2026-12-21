@@ -15,7 +15,7 @@ limits=(
   --memory "${TPMDD_CONTAINER_MEMORY:-16G}"
 )
 
-container_kind=$(basename -- "${container}")
+container_kind=${container##*/}
 
 build_args=(--tag tpmdd-builder:latest)
 if [ "${container_kind}" = container ]; then
