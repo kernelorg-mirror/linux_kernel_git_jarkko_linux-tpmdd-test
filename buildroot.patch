@@ -376,6 +376,20 @@ index 47a6353..59a7bb5 100644
  HOST_PKG_CARGO_ENV = \
  	$(PKG_COMMON_CARGO_ENV) \
  	RUSTFLAGS="$(addprefix -C link-args=,$(HOST_LDFLAGS))"
+diff --git a/package/polkit/polkit.mk b/package/polkit/polkit.mk
+--- a/package/polkit/polkit.mk
++++ b/package/polkit/polkit.mk
+@@ -22,2 +22,8 @@ POLKIT_CONF_OPTS = \
+-	-Dexamples=false \
+-	-Dsession_tracking=ConsoleKit
++	-Dexamples=false
++
++ifeq ($(BR2_PACKAGE_SYSTEMD),y)
++POLKIT_CONF_OPTS += -Dsession_tracking=logind
++POLKIT_DEPENDENCIES += systemd
++else
++POLKIT_CONF_OPTS += -Dsession_tracking=ConsoleKit
++endif
 diff --git a/package/systemd/systemd.hash b/package/systemd/systemd.hash
 index 2bc539d..4341a48 100644
 --- a/package/systemd/systemd.hash
@@ -388,7 +402,6 @@ index 2bc539d..4341a48 100644
  sha256  6d9bb3b7fc818a8facc4cc296060a0883fef8710d6498f86165335846e82ee9d  LICENSE.LGPL2.1
  sha256  c9e7bf5b7c243c719b8b43c36158effb9b54c5e80abc9d82e4b2d4b2a4aa64ad  LICENSES/alg-sha1-public-domain.txt
 diff --git a/package/systemd/systemd.mk b/package/systemd/systemd.mk
-index f5fa092..7969c8f 100644
 --- a/package/systemd/systemd.mk
 +++ b/package/systemd/systemd.mk
 @@ -22,5 +22,5 @@
@@ -398,6 +411,14 @@ index f5fa092..7969c8f 100644
 +SYSTEMD_VERSION = 263
  SYSTEMD_SITE = $(call github,systemd,systemd,v$(SYSTEMD_VERSION))
  SYSTEMD_LICENSE = \
+@@ -539,6 +539,6 @@ endif
+ ifeq ($(BR2_PACKAGE_SYSTEMD_POLKIT),y)
+ SYSTEMD_CONF_OPTS += -Dpolkit=enabled
+-SYSTEMD_DEPENDENCIES += polkit
++# polkit uses logind and therefore builds after systemd.
+ SYSTEMD_POLKIT_USER = - - empower -1 * - - - Privileged access to polkit actions
+ else
+ SYSTEMD_CONF_OPTS += -Dpolkit=disabled
 @@ -1065,4 +1065,8 @@ endef
  HOST_SYSTEMD_POST_INSTALL_HOOKS += HOST_SYSTEMD_FIX_RPATH
 
