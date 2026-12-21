@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import argparse
 from collections.abc import Sequence
 import fnmatch
 import hashlib
+from itertools import chain
 import json
 import os
 from pathlib import Path
@@ -41,10 +43,12 @@ class BuildState:
             digest.update(encode_json(value).encode())
             digest.update(b"\n")
 
-        def visit(path: Path, relative: str) -> None:
-            if excluded and (excluded.match(relative) or excluded.match(path.name)):
+        pending: list[tuple[str, str, list[str]]] = []
+
+        def visit(path: str, relative: str, name: str) -> None:
+            if excluded and (excluded.match(relative) or excluded.match(name)):
                 return
-            info = path.lstat()
+            info = os.lstat(path)
             record([relative, stat.S_IMODE(info.st_mode)])
             if metadata:
                 record(
@@ -62,13 +66,15 @@ class BuildState:
                 record(["link", os.readlink(path)])
             elif stat.S_ISDIR(info.st_mode):
                 record("directory")
-                # Push in reverse so the stack preserves the cache key's sorted traversal.
-                for child in sorted(path.iterdir(), reverse=True):
-                    pending.append((child, f"{relative}/{child.name}"))
+                # Keep only sibling names pending, in reverse traversal order.
+                children = os.listdir(path)
+                if children:
+                    children.sort(reverse=True)
+                    pending.append((path, relative, children))
             elif stat.S_ISREG(info.st_mode):
                 record(["file", info.st_size])
                 if buffer is not None:
-                    with path.open("rb", buffering=0) as handle:
+                    with open(path, "rb", buffering=0) as handle:
                         while size := handle.readinto(buffer):
                             digest.update(buffer[:size])
                     digest.update(b"\n")
@@ -82,21 +88,26 @@ class BuildState:
             path = Path(name) if base is None else base / name
             label = os.path.normpath(name)
             record(["path", label])
-            pending = [(path, label)]
+            visit(str(path), label, path.name)
             while pending:
-                visit(*pending.pop())
+                parent, relative, children = pending[-1]
+                child = children.pop()
+                if not children:
+                    pending.pop()
+                visit(os.path.join(parent, child), f"{relative}/{child}", child)
         return digest.hexdigest()
 
     @staticmethod
     def build_tree_key(board: Path) -> str:
         # Stream the same compact JSON array used by existing cache keys.
         digest = hashlib.sha256(b"[")
+        encode_json = json.JSONEncoder(separators=(",", ":")).encode
         separator = b""
 
         def record(entry: list[str | int]) -> None:
             nonlocal separator
             digest.update(separator)
-            digest.update(json.dumps(entry, separators=(",", ":")).encode())
+            digest.update(encode_json(entry).encode())
             separator = b","
 
         def stat_entry(label: str, path: Path | str) -> None:
@@ -187,8 +198,7 @@ class BuildState:
         outputs: Sequence[str],
         metadata_outputs: Sequence[str],
     ) -> None:
-        all_outputs = [*outputs, *metadata_outputs]
-        for output in all_outputs:
+        for output in chain(outputs, metadata_outputs):
             if not Path(output).exists():
                 raise FileNotFoundError(f"missing build output: {output}")
         data = {
@@ -218,13 +228,11 @@ class BuildState:
             or data.get("key") != key
         ):
             return False
-        if any(not Path(item).exists() for item in (*outputs, *metadata_outputs)):
+        if any(not Path(item).exists() for item in chain(outputs, metadata_outputs)):
             return False
         if data.get("outputs") != cls.fingerprint(outputs):
             return False
-        if data.get("metadata_outputs") != cls.fingerprint(metadata_outputs, metadata=True):
-            return False
-        return True
+        return data.get("metadata_outputs") == cls.fingerprint(metadata_outputs, metadata=True)
 
     @staticmethod
     def oci_archive_digest(archive_path: Path) -> str:
@@ -290,7 +298,7 @@ class StateCli:
                 return 0 if BuildState.check(
                     args.state, args.key, args.path, args.metadata_path
                 ) else 1
-        except (OSError, ValueError, tarfile.TarError, json.JSONDecodeError) as error:
+        except (OSError, ValueError, tarfile.TarError) as error:
             print(f"state: {error}", file=sys.stderr)
             return 2
         return 0
