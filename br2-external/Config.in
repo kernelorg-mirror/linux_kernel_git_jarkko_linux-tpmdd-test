@@ -8,6 +8,7 @@ config BR2_TPMDD_LIVE_IMAGE
 	select BR2_PACKAGE_HOST_DRACUT
 
 menu "TPMDD packages"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/accountsservice/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/adwaita-fonts/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/appstream/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/composefs/Config.in"
@@ -17,6 +18,7 @@ source "$BR2_EXTERNAL_TPMDD_PATH/package/dconf/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/evolution-data-server/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/flatpak/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/gcr3/Config.in"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/gdm/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/geoclue/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/geocode-glib/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/gjs/Config.in"
