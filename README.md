@@ -29,6 +29,12 @@ Both commands build Core. Set `TPMDD_GNOME=1` to build the GNOME variant:
 The GNOME variant runs GNOME Shell 50 on Wayland with Mutter, GDM, Xwayland,
 Mesa, GLVND, PipeWire and the GNOME and GTK desktop portals.
 
+On x64 and arm64, GNOME includes NVIDIA 620.73.04 for supported discrete
+GPUs. It uses NVIDIA's open kernel modules, GSP firmware and proprietary
+userspace libraries. GNOME disables Nouveau, including in the initramfs.
+Core retains Nouveau. Neither variant includes CUDA or the NVIDIA Container
+Toolkit.
+
 The output directory depends on the variant:
 
 - Core: `build/<TPMDD_BOARD>/images/`

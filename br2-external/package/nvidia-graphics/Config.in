@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
+
+config BR2_PACKAGE_NVIDIA_GRAPHICS
+	bool "nvidia-graphics"
+	depends on BR2_x86_64 || BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_LINUX_KERNEL
+	depends on BR2_PACKAGE_LIBGLVND && BR2_PACKAGE_MESA3D_GBM
+	depends on BR2_PACKAGE_WAYLAND && BR2_PACKAGE_XWAYLAND
+	depends on !BR2_PACKAGE_NVIDIA_DRIVER
+	select BR2_LINUX_NEEDS_MODULES
+	help
+	  NVIDIA open GPU kernel modules, GSP firmware and proprietary
+	  GLVND vendor libraries for Wayland and Xwayland.
+
+	  https://github.com/NVIDIA/open-gpu-kernel-modules

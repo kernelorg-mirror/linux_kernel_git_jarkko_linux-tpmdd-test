@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
+
+# Locally computed by Puu OS
+sha256  b5f2e2d5da8435b32539304015b89bf7eb22fe0aec8cd6905b7a6e8a9f9b8f1b  NVIDIA-Linux-x86_64-620.73.04.run
+sha256  e39419152dc7b3d84de2d291adf9ab8a9003569650aa4b01ee900465a4be5e40  NVIDIA-Linux-aarch64-620.73.04.run
+sha256  1397e8eff72bbaff1c2edd7a07fb7454912f2bb5629c2b047add3b7ed43bbac9  open-gpu-kernel-modules-620.73.04.tar.gz
+sha256  c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad  LICENSE
+sha256  d8e96d29bc323000e7ba56102d77c88226a7a3d0d94e2081cb4b071ae9de4a06  kernel-open-src/COPYING

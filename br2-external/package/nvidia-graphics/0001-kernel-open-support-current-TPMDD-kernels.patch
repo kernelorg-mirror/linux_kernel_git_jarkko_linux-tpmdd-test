@@ -1,0 +1,66 @@
+Subject: [PATCH] kernel-open: Support current TPMDD kernels
+
+Linux renamed the DMA-BUF mapping helpers and replaced the split x86
+MSR read with a 64-bit return value. Use the driver's export probe and
+the old rdmsr macro to distinguish kernels across these transitions.
+The Tegra platform driver also requires the legacy GPIO API, which is
+optional on the PCIe GPU hosts.
+
+Signed-off-by: Jarkko Sakkinen <jarkko@kernel.org>
+---
+--- a/kernel-open-src/kernel-open/common/inc/nv-platform.h
++++ b/kernel-open-src/kernel-open/common/inc/nv-platform.h
+@@ -36,5 +36,9 @@
+ void      nv_soc_free_irqs(nv_state_t *nv);
+
++#if defined(CONFIG_GPIOLIB_LEGACY)
+ #define NV_SUPPORTS_PLATFORM_DEVICE NV_IS_EXPORT_SYMBOL_PRESENT___platform_driver_register
++#else
++#define NV_SUPPORTS_PLATFORM_DEVICE 0
++#endif
+
+ #if defined(NV_LINUX_PLATFORM_TEGRA_DCE_DCE_CLIENT_IPC_H_PRESENT)
+--- a/kernel-open-src/kernel-open/nvidia/nvidia.Kbuild
++++ b/kernel-open-src/kernel-open/nvidia/nvidia.Kbuild
+@@ -223,4 +223,5 @@
+ NV_CONFTEST_SYMBOL_COMPILE_TESTS += follow_pte_arg_vma
+ NV_CONFTEST_SYMBOL_COMPILE_TESTS += dma_buf_ops_attach_has_arg_dev
++NV_CONFTEST_SYMBOL_COMPILE_TESTS += is_export_symbol_present_dma_buf_map_sgt
+ NV_CONFTEST_SYMBOL_COMPILE_TESTS += is_export_symbol_present_follow_pfnmap_start
+ NV_CONFTEST_SYMBOL_COMPILE_TESTS += is_export_symbol_gpl_pci_ats_supported
+--- a/kernel-open-src/kernel-open/nvidia/nv-dmabuf.c
++++ b/kernel-open-src/kernel-open/nvidia/nv-dmabuf.c
+@@ -26,4 +26,9 @@
+ #if defined(CONFIG_DMA_SHARED_BUFFER)
+
++#if NV_IS_EXPORT_SYMBOL_PRESENT_dma_buf_map_sgt
++#define dma_buf_map_attachment dma_buf_map_sgt
++#define dma_buf_unmap_attachment dma_buf_unmap_sgt
++#endif
++
+ typedef struct nv_dma_buf_mem_handle
+ {
+--- a/kernel-open-src/kernel-open/nvidia/nv.c
++++ b/kernel-open-src/kernel-open/nvidia/nv.c
+@@ -340,7 +340,10 @@
+ )
+ {
+ #if (defined(MSR_K8_SYSCFG) || defined(MSR_AMD64_SYSCFG)) && defined(NVCPU_X86_64)
+-    NvU32 lo_val, hi_val;
++    NvU32 lo_val;
++#if defined(rdmsr)
++    NvU32 hi_val;
++#endif
+
+     if (!nv_is_sme_supported())
+     {
+@@ -349,5 +352,9 @@
+
+ #if defined(MSR_AMD64_SYSCFG)
++#if defined(rdmsr)
+     rdmsr(MSR_AMD64_SYSCFG, lo_val, hi_val);
++#else
++    lo_val = rdmsrq(MSR_AMD64_SYSCFG);
++#endif
+ #if defined(MSR_AMD64_SYSCFG_MEM_ENCRYPT)
+     return (lo_val & MSR_AMD64_SYSCFG_MEM_ENCRYPT) ? NV_TRUE : NV_FALSE;

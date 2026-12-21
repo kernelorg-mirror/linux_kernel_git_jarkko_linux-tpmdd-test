@@ -1,0 +1,88 @@
+Subject: [PATCH] nvidia-drm: Handle dma_fence_init flags
+
+The DMA fence API moves 64-bit sequence number selection from the
+operations table to dma_fence_init(). Probe the new signature and
+request 64-bit ordering only for semaphore surface fences. PRIME
+fences continue to use 32-bit ordering.
+
+Signed-off-by: Jarkko Sakkinen <jarkko@kernel.org>
+---
+--- a/kernel-open-src/kernel-open/conftest.sh
++++ b/kernel-open-src/kernel-open/conftest.sh
+@@ -4565,6 +4565,15 @@
+             }"
+
+             compile_check_conftest "$CODE" "NV_DMA_FENCE_OPS_HAS_USE_64BIT_SEQNO" "" "types"
++
++            CODE="
++            #include <linux/dma-fence.h>
++            void conftest_fence_init(struct dma_fence *fence)
++            {
++                dma_fence_init(fence, NULL, NULL, 0, 0,
++                               BIT(DMA_FENCE_FLAG_SEQNO64_BIT));
++            }"
++            compile_check_conftest "$CODE" "NV_DMA_FENCE_INIT_HAS_FLAGS" "" "types"
+         ;;
+
+         drm_fbdev_generic_setup)
+--- a/kernel-open-src/kernel-open/nvidia-drm/nvidia-drm-fence.c
++++ b/kernel-open-src/kernel-open/nvidia-drm/nvidia-drm-fence.c
+@@ -41,5 +41,10 @@
+ #endif
+
++#if defined(NV_DMA_FENCE_OPS_HAS_USE_64BIT_SEQNO) || \
++    defined(NV_DMA_FENCE_INIT_HAS_FLAGS)
++#define NV_DRM_FENCE_HAS_64BIT_SEQNO
++#endif
++
+ #define NV_DRM_SEMAPHORE_SURFACE_FENCE_MAX_TIMEOUT_MS 5000
+
+ struct nv_drm_fence_context;
+@@ -372,8 +377,14 @@
+     spin_lock_init(&nv_fence->lock);
+
++#if defined(NV_DMA_FENCE_INIT_HAS_FLAGS)
++    dma_fence_init(&nv_fence->base, &nv_drm_gem_prime_fence_ops,
++                   &nv_fence->lock, nv_prime_fence_context->base.context,
++                   seqno, 0);
++#else
+     dma_fence_init(&nv_fence->base, &nv_drm_gem_prime_fence_ops,
+                    &nv_fence->lock, nv_prime_fence_context->base.context,
+                    seqno);
++#endif
+
+     /* The context maintains a reference to any pending fences. */
+     dma_fence_get(&nv_fence->base);
+@@ -610,5 +621,5 @@
+     struct list_head pending_node;
+
+-#if !defined(NV_DMA_FENCE_OPS_HAS_USE_64BIT_SEQNO)
++#if !defined(NV_DRM_FENCE_HAS_64BIT_SEQNO)
+     /* 64-bit version of base.seqno on kernels with 32-bit fence seqno */
+     NvU64 wait_value;
+@@ -706,5 +717,5 @@
+ __nv_drm_get_semsurf_fence_seqno(const struct nv_drm_semsurf_fence *nv_fence)
+ {
+-#if defined(NV_DMA_FENCE_OPS_HAS_USE_64BIT_SEQNO)
++#if defined(NV_DRM_FENCE_HAS_64BIT_SEQNO)
+     return nv_fence->base.seqno;
+ #else
+@@ -1457,12 +1468,17 @@
+     fence = &nv_fence->base;
+     spin_lock_init(&nv_fence->lock);
+-#if !defined(NV_DMA_FENCE_OPS_HAS_USE_64BIT_SEQNO)
++#if !defined(NV_DRM_FENCE_HAS_64BIT_SEQNO)
+     nv_fence->wait_value = wait_value;
+ #endif
+
+     /* Initializes the fence with one reference (for the caller) */
++#if defined(NV_DMA_FENCE_INIT_HAS_FLAGS)
++    dma_fence_init(fence, &nv_drm_semsurf_fence_ops, &nv_fence->lock,
++                   ctx->base.context, wait_value, BIT(DMA_FENCE_FLAG_SEQNO64_BIT));
++#else
+     dma_fence_init(fence, &nv_drm_semsurf_fence_ops,
+                    &nv_fence->lock,
+                    ctx->base.context, wait_value);
++#endif
+
+     __nv_drm_semsurf_ctx_add_pending(ctx, nv_fence, timeout_value_ms);
