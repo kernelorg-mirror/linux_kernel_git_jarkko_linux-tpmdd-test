@@ -106,21 +106,18 @@ fi
 
 # dracut-install prefixes absolute module paths with the sysroot. Bridge only
 # host lib/dracut so target binaries still win path lookup.
-host_dracut_link="${TARGET_DIR}${HOST_DIR}/lib/dracut"
-mkdir -p "$(dirname "${host_dracut_link}")"
-ln -sfn "${HOST_DIR}/lib/dracut" "${host_dracut_link}"
-cleanup_host_dracut_link() {
-  rm -f "${host_dracut_link}"
-  rmdir -p "$(dirname "${host_dracut_link}")" 2>/dev/null || true
-}
-trap cleanup_host_dracut_link EXIT
-
-"${HOST_DIR}/bin/dracut" --sysroot "${TARGET_DIR}" \
-  --tmpdir "${BINARIES_DIR}" \
-  --force "${TARGET_DIR}/usr/lib/modules/${kver}/initramfs.img" "${kver}"
-
-cleanup_host_dracut_link
-trap - EXIT
+(
+  host_lib="${TARGET_DIR}${HOST_DIR}/lib"
+  mkdir -p "${host_lib}"
+  ln -sfT "${HOST_DIR}/lib/dracut" "${host_lib}/dracut"
+  trap '
+    rm -f -- "${host_lib}/dracut"
+    rmdir -p --ignore-fail-on-non-empty "${host_lib}"
+  ' EXIT
+  "${HOST_DIR}/bin/dracut" --sysroot "${TARGET_DIR}" \
+    --tmpdir "${BINARIES_DIR}" \
+    --force "${modules_dir}/${kver}/initramfs.img" "${kver}"
+)
 
 ln -sfT var/roothome "${TARGET_DIR}/root"
 ln -sfT var/srv "${TARGET_DIR}/srv"
