@@ -134,7 +134,16 @@ burn: ## Write existing image to TPMDD_DEVICE (does not build)
 	./scripts/burn.sh "$(BOARD_DIR)/images/$(TPMDD_BOARD).$(IMAGE_EXT)" "$(TPMDD_DEVICE)"
 
 clean: ## Remove build artifacts
-	rm -rf "$(abspath $(OUTPUT_DIR))"
+	@output="$(OUTPUT_DIR_ABS)"
+	if [[ -d "$$output" ]]; then
+		workspace=$$(pwd -P)
+		target=$$(cd -- "$$output" && pwd -P)
+		if [[ "$$target" == / || "$$workspace/" == "$$target/"* ]]; then
+			echo 'Refusing to remove the workspace or a parent directory' >&2
+			exit 1
+		fi
+	fi
+	rm -rf -- "$${output:?OUTPUT_DIR is empty}"
 
 lint: ## Run linters
 	./scripts/lint.sh
