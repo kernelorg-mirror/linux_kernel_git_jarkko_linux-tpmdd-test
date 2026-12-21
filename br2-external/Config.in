@@ -46,4 +46,7 @@ source "$BR2_EXTERNAL_TPMDD_PATH/package/rtkit/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/toolbx/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/tpm2sh/Config.in"
 source "$BR2_EXTERNAL_TPMDD_PATH/package/tpmdd-test/Config.in"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/xdg-desktop-portal/Config.in"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/xdg-desktop-portal-gnome/Config.in"
+source "$BR2_EXTERNAL_TPMDD_PATH/package/xdg-desktop-portal-gtk/Config.in"
 endmenu
