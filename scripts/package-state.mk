@@ -48,13 +48,13 @@ TPMDD_STATE_HELPERS := $(sort $(filter-out TPMDD_STATE_% TPMDD_PACKAGE_STATE_DIR
 
 define tpmdd-state-package
 $(file >$(TPMDD_PACKAGE_STATE_DIR)/$(1).json,$(call clean-json,{ \
-	"prefix": "$(call UPPERCASE,$(1))"$(comma) \
+	"prefix": "$(2)"$(comma) \
 	"expanded": { $(foreach field,$(TPMDD_STATE_EXPANDED_FIELDS), \
-		"$(field)": $(call mk-json-str,$($(call UPPERCASE,$(1))_$(field))),) }$(comma) \
+		"$(field)": $(call mk-json-str,$($(2)_$(field))),) }$(comma) \
 	"raw": { $(foreach field,$(TPMDD_STATE_COMMAND_FIELDS) $(TPMDD_STATE_HOOK_FIELDS), \
-		"$(field)": $(call mk-json-str,$(value $(call UPPERCASE,$(1))_$(field))),) }$(comma) \
+		"$(field)": $(call mk-json-str,$(value $(2)_$(field))),) }$(comma) \
 	"hooks": { $(foreach field,$(TPMDD_STATE_HOOK_FIELDS), \
-		"$(field)": { $(foreach hook,$($(call UPPERCASE,$(1))_$(field)), \
+		"$(field)": { $(foreach hook,$($(2)_$(field)), \
 			$(call mk-json-str,$(hook)): $(call mk-json-str,$(value $(hook))),) },) } \
 }))
 endef
@@ -78,5 +78,5 @@ tpmdd-package-state:
 			$(call mk-json-str,$(value $(TPMDD_STATE_VAR)))]))
 	$(foreach pkg,$(sort $(SHOW_INFO_PACKAGES)),\
 		$(if $(filter target host,$($(call UPPERCASE,$(pkg))_TYPE)),\
-			$(call tpmdd-state-package,$(pkg))))
+			$(call tpmdd-state-package,$(pkg),$(call UPPERCASE,$(pkg)))))
 	@:
