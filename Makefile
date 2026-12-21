@@ -86,6 +86,14 @@ override board_targets := configure build flatpak-update publish burn ssh
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z_-]+:[^#]*##/{printf "  make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	printf '\n'
+	printf '  %-29s %s\n' \
+		'TPMDD_BOARD' '$(BOARDS)' \
+		'TPMDD_GNOME' '0: Core (default), 1: GNOME' \
+		'TPMDD_COSIGN_KEY_CMD' 'Signing key command; set empty for unsigned builds' \
+		'TPMDD_PASSWORD_CMD' 'Signing passphrase command' \
+		'TPMDD_PASSWORD_ALLOW_EMPTY' '1: allow an empty signing passphrase' \
+		'TPMDD_TARGET_IMGREF' "$${TPMDD_TARGET_IMGREF}"
 
 default: help
 
@@ -114,14 +122,14 @@ endif
 list: ## List available defconfigs
 	@printf '%s\n' $(BOARDS)
 
-configure: ## Configure TPMDD_BOARD (Core by default, TPMDD_GNOME=1 for GNOME)
-build: ## Build TPMDD_BOARD (TPMDD_COSIGN_KEY_CMD= for unsigned, TPMDD_FORCE=1 to rebuild)
+configure: ## Apply the configuration for TPMDD_BOARD
+build: ## Build the OCI archive and live image for TPMDD_BOARD (TPMDD_FORCE=1 to rebuild)
 configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD -u TPMDD_PASSWORD_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
 
-flatpak-update: ## Refresh the GNOME Flatpak snapshot for TPMDD_BOARD
+flatpak-update: ## Refresh the Flatpak snapshot for TPMDD_BOARD (TPMDD_GNOME=1)
 	@if [[ "$(TPMDD_GNOME)" != 1 ]]; then
 		echo 'flatpak-update requires TPMDD_GNOME=1' >&2
 		exit 1

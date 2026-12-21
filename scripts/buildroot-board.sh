@@ -56,6 +56,18 @@ mkdir -p "$(dirname "${BUILDROOT_PATCH_LOCK}")"
 exec 9>"${BUILDROOT_PATCH_LOCK%.patch}.build"
 flock 9
 
+linux_repo=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_REPO_URL="\([^"]*\)"$/\1/p' "${base_defconfig}")
+linux_branch=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="\([^"]*\)"$/\1/p' "${base_defconfig}")
+if ! linux_ref=$(git ls-remote --exit-code --branches "${linux_repo}" "refs/heads/${linux_branch}"); then
+  echo "${board}: cannot resolve ${linux_repo} ${linux_branch}" >&2
+  exit 1
+fi
+linux_revision=${linux_ref%%$'\t'*}
+if [[ ! ${linux_revision} =~ ^[0-9a-f]{40}$ ]]; then
+  echo "${board}: invalid commit for ${linux_repo} ${linux_branch}" >&2
+  exit 1
+fi
+
 ./scripts/buildroot-setup.sh "${BUILDROOT_PATCH_LOCK}" "${BUILDROOT_TARBALL}" \
   "${BUILDROOT_HASH}" "${BOARD_DIR}" "${BUILDROOT_SRC_DIR}" \
   "${BUILDROOT_PATCH_STAMP}" "${BUILDROOT_PATCH}"
@@ -87,6 +99,7 @@ configure_args=(
   --value "sdk=${SDK_INSTALL_DIR}"
   --value "board=${BOARD_DIR}"
   --value "epoch=${SOURCE_DATE_EPOCH}"
+  --value "linux=${linux_revision}"
 )
 shopt -s globstar nullglob
 for path in br2-external/package/**/Config.in; do
@@ -109,17 +122,17 @@ if [[ "${command}" == configure ]] || ! state_matches "${state_dir}/configure.js
     --key "${configure_key}" --path "${BOARD_DIR}/.config"; then
   echo "${board}: applying configuration"
   rm -f "${state_dir}/build.json"
-  if [[ -n "${fragment}" ]]; then
-    defconfig="${state_dir}/gnome_defconfig"
-    (
-      merged=$(mktemp "${defconfig}.XXXXXX")
-      trap 'rm -f -- "${merged}"' EXIT
-      cat "${base_defconfig}" "${fragment}" > "${merged}"
-      mv -fT -- "${merged}" "${defconfig}"
-    )
-  else
-    defconfig="${base_defconfig}"
-  fi
+  defconfig="${state_dir}/resolved_defconfig"
+  (
+    resolved=$(mktemp "${defconfig}.XXXXXX")
+    trap 'rm -f -- "${resolved}"' EXIT
+    sed "s/^BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=.*/BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=\"${linux_revision}\"/" \
+      "${base_defconfig}" > "${resolved}"
+    if [[ -n "${fragment}" ]]; then
+      cat "${fragment}" >> "${resolved}"
+    fi
+    mv -fT -- "${resolved}" "${defconfig}"
+  )
   make "${make_args[@]}" defconfig BR2_DEFCONFIG="${defconfig}"
   if [[ -n "${fragment}" ]]; then
     while IFS= read -r option; do
