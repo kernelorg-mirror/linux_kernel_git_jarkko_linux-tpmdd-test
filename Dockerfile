@@ -16,6 +16,7 @@ RUN apt-get -o APT::Retries=3 update \
         cpio \
         curl \
         file \
+        flatpak \
         gawk \
         git \
         gosu \

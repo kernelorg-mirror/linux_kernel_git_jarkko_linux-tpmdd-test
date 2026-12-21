@@ -29,6 +29,18 @@ Both commands build Core. Set `TPMDD_GNOME=1` to build the GNOME variant:
 The GNOME variant runs GNOME Shell 50 on Wayland with Mutter, GDM, Xwayland,
 Mesa, GLVND, PipeWire and the GNOME and GTK desktop portals.
 
+GNOME live media ship with the same 18 Flatpak apps as Puu OS, including
+Ptyxis, Flatseal and Epiphany. `puu-install` copies the Flatpak store from the
+live system. The OCI archive includes Flatpak and the Flathub remote but not
+the store.
+
+Direct GNOME builds require `flatpak` on the host. The first build downloads
+apps and runtimes from Flathub. Later builds reuse a snapshot for each
+architecture under `~/.cache/tpmdd/flatpak/`. Set `TPMDD_FLATPAK_CACHE_DIR`
+to change the cache location. To refresh the snapshot before rebuilding, run:
+
+    make flatpak-update TPMDD_GNOME=1 TPMDD_BOARD=tpmdd_x64
+
 On x64 and arm64, GNOME includes NVIDIA 620.73.04 for supported discrete
 GPUs. It uses NVIDIA's open kernel modules, GSP firmware and proprietary
 userspace libraries. GNOME disables Nouveau, including in the initramfs.

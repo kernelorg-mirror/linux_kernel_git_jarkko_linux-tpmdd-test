@@ -38,6 +38,18 @@ if [[ "${1:-}" == --pack ]]; then
     install -d "${dconf_dir}/"{profile,db}
     printf '%s\n' user-db:user system-db:local > "${dconf_dir}/profile/user"
     "${HOST_DIR}/bin/dconf" compile "${dconf_dir}/db/local" "${live}/dconf"
+
+    work=$8
+    flatpak_dir="${stage}/var/lib/flatpak"
+    mv -T -- "${work}/flatpak" "${flatpak_dir}"
+    chown -hR 0:0 "${flatpak_dir}"
+    cat >> "${stage}/usr/share/tpmdd/installer.yaml" <<'YAML'
+
+seeds:
+  - name: flatpak
+    target: /var/lib/flatpak
+    liveStore: /var/lib/flatpak
+YAML
   fi
   grep -q '^PUU_INSTALL_CONFIG=' "${stage}/etc/environment" 2>/dev/null ||
     printf 'PUU_INSTALL_CONFIG=/usr/share/tpmdd/installer.yaml\n' \
@@ -90,9 +102,13 @@ work=$(mktemp -d "${BINARIES_DIR}/rootfs-live.XXXXXX")
 trap 'rm -rf -- "${work}"' EXIT
 trap 'exit 1' HUP INT TERM
 
+if [[ ${TPMDD_VARIANT} == gnome ]]; then
+  DEST_DIR="${work}" ./scripts/flatpak-seed.sh
+fi
+
 BR2_CONFIG="${BOARD_DIR}/.config" "${HOST_DIR}/bin/fakeroot" -- "${PWD}/scripts/image-live-rootfs.sh" --pack \
   "${rootfs}" "${work}/root" "${work}/rootfs.squashfs" "${oci_digest}" \
-  "${installer_config}" "${live_ssh}" "${SOURCE_DATE_EPOCH}"
+  "${installer_config}" "${live_ssh}" "${SOURCE_DATE_EPOCH}" "${work}"
 
 test -s "${work}/rootfs.squashfs"
 mv -fT "${work}/rootfs.squashfs" "${output}"

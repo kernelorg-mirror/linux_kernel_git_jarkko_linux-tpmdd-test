@@ -70,6 +70,7 @@ IMAGE_EXT			:= $(if $(filter arm64,$(TPMDD_ARCH)),img,iso)
 
 export TPMDD_BOARD BOARD_DIR TPMDD_ARCH TPMDD_VERSION TPMDD_OVERLAY_DIR
 export TPMDD_GNOME TPMDD_VARIANT
+export TPMDD_TARGET_ARCH := $(SDK_ARCH)
 export BUILDROOT_SRC_DIR BUILDROOT_PATCH BUILDROOT_PATCH_STAMP BUILDROOT_PATCH_LOCK
 
 # Require a build artifact, erroring with a build hint if missing.
@@ -80,14 +81,15 @@ define require_artifact
   fi
 endef
 
-.PHONY: default help list configure build publish burn ssh clean lint
+override board_targets := configure build flatpak-update publish burn ssh
+.PHONY: default help list $(board_targets) clean lint
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z_-]+:[^#]*##/{printf "  make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 default: help
 
-ifneq ($(filter configure build publish burn ssh,$(MAKECMDGOALS)),)
+ifneq ($(filter $(board_targets),$(MAKECMDGOALS)),)
   ifndef TPMDD_BOARD
     $(error TPMDD_BOARD is required, e.g.: TPMDD_BOARD=tpmdd_x64)
   endif
@@ -112,6 +114,13 @@ configure build: $(BUILDROOT_TARBALL) $(SDK_ROOT)configs/$(SDK_ARCH)_defconfig
 	@SDK_INSTALL_DIR=$$(env -u TPMDD_COSIGN_KEY_CMD -u TPMDD_PASSWORD_CMD "$(SDK_BUILD)" "$(SDK_ARCH)")
 	export SDK_INSTALL_DIR
 	./scripts/buildroot-board.sh "$@"
+
+flatpak-update: ## Refresh the GNOME Flatpak snapshot for TPMDD_BOARD
+	@if [[ "$(TPMDD_GNOME)" != 1 ]]; then
+		echo 'flatpak-update requires TPMDD_GNOME=1' >&2
+		exit 1
+	fi
+	./scripts/flatpak-update.sh
 
 publish: ## Verify and push an existing signed image for TPMDD_BOARD
 	@./scripts/image-publish.sh

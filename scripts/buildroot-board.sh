@@ -135,6 +135,10 @@ fi
 
 export TARGET_DIR="${BOARD_DIR}/target" BR2_EXTERNAL_TPMDD_PATH="${PWD}/br2-external"
 : "${TPMDD_TARGET_IMGREF:?TPMDD_TARGET_IMGREF is required}"
+if [[ "${TPMDD_VARIANT}" == gnome ]]; then
+  TPMDD_FLATPAK_KEY=$(./scripts/flatpak-seed.sh --key)
+  export TPMDD_FLATPAK_KEY
+fi
 packages=(python3 "${PWD}/scripts/package-state.py")
 prepare_packages() {
   local metadata
@@ -273,6 +277,11 @@ TPMDD_OCI_DIGEST="${oci_digest}" ./scripts/image-live-rootfs.sh
 for i in "${!public_keys[@]}"; do
   cmp -- "${public_keys[i]}" "${signing_dir}/cosign/key-${i}.pub"
 done
+if [[ "${TPMDD_VARIANT}" == gnome &&
+      $(./scripts/flatpak-seed.sh --key) != "${TPMDD_FLATPAK_KEY}" ]]; then
+  echo "${board}: Flatpak snapshot changed during the build; rerun the build" >&2
+  exit 1
+fi
 current_input_key=$("${state[@]}" "${input_args[@]}")
 current_configuration_key=$("${state[@]}" key --path "${BOARD_DIR}/.config")
 if [[ "${input_key}" != "${current_input_key}" || "${configuration_key}" != "${current_configuration_key}" ]]; then
