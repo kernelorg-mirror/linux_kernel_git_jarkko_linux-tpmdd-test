@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) Opinsys Oy 2026
+# Copyright (C) 2026 Jarkko Sakkinen <jarkko@kernel.org>
 
 from __future__ import annotations
 
@@ -441,6 +442,12 @@ class MakeScanner:
 
 class PackageCollector:
     @staticmethod
+    def is_string_map(value: object) -> TypeGuard[dict[str, str]]:
+        return isinstance(value, dict) and all(
+            isinstance(key, str) and isinstance(item, str) for key, item in value.items()
+        )
+
+    @staticmethod
     def digest(value: object) -> str:
         return hashlib.sha256(
             json.dumps(
@@ -650,6 +657,8 @@ class PackageCollector:
                 if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
                     raise ValueError(f"invalid upstream {field}: {name}")
             records[name] = cast(PackageInfo, info)
+        if not records:
+            raise ValueError("Buildroot show-info returned no host or target packages")
         for name, record in records.items():
             if any(dep not in records for dep in record["dependencies"]):
                 raise ValueError(f"incomplete package dependency graph: {name}")
@@ -701,14 +710,10 @@ class PackageCollector:
             umask=0o022,
         )
         records = cls.package_graph(show_info)
-
-        def is_string_map(value: object) -> TypeGuard[dict[str, str]]:
-            return isinstance(value, dict) and all(
-                isinstance(item, str) for item in value.values()
-            )
+        del show_info
 
         globals_data = json.loads((temporary / "globals.json").read_text(encoding="utf-8"))
-        if not is_string_map(globals_data) or not globals_data.get("BR2_VERSION"):
+        if not cls.is_string_map(globals_data) or not globals_data.get("BR2_VERSION"):
             raise ValueError("invalid Buildroot global metadata")
         goarch = globals_data.pop("GO_GOARCH")
         skopeo_dir = globals_data.pop("HOST_SKOPEO_DIR")
@@ -723,31 +728,33 @@ class PackageCollector:
         if not package_prefixes or not all(_NAME_RE.fullmatch(p) for p in package_prefixes):
             raise ValueError("invalid Buildroot package prefixes")
 
-        def read_recipe(name: str) -> Recipe:
+        def read_recipe(name: str, info: PackageInfo) -> Recipe:
             data = json.loads((temporary / f"{name}.json").read_text(encoding="utf-8"))
-            if not isinstance(data, dict) or not isinstance(data.get("prefix"), str):
+            if not isinstance(data, dict):
                 raise ValueError(f"invalid package metadata: {name}")
-            for field in ("expanded", "raw", "hooks"):
-                if not isinstance(data.get(field), dict):
-                    raise ValueError(f"missing bounded {field} metadata: {name}")
-            prefix = data["prefix"]
+            prefix = data.get("prefix")
+            if not isinstance(prefix, str) or not _NAME_RE.fullmatch(prefix):
+                raise ValueError(f"invalid package prefix: {name}")
+            expanded = data.get("expanded")
+            raw = data.get("raw")
+            if not cls.is_string_map(expanded) or not cls.is_string_map(raw):
+                raise ValueError(f"invalid bounded inputs: {name}")
+            hooks = data.get("hooks")
+            if not isinstance(hooks, dict) or not all(map(cls.is_string_map, hooks.values())):
+                raise ValueError(f"invalid hook metadata: {name}")
             definitions = MakeScanner.package_definitions(
                 prefix, package_prefixes, variables
             )
             if (
                 definitions.get(f"{prefix}_NAME") != name
-                or definitions.get(f"{prefix}_TYPE") != records[name]["type"]
+                or definitions.get(f"{prefix}_TYPE") != info["type"]
             ):
                 raise ValueError(f"inconsistent package metadata: {name}")
-            if not is_string_map(data["expanded"]) or not is_string_map(data["raw"]):
-                raise ValueError(f"invalid bounded inputs: {name}")
-            if not all(is_string_map(hooks) for hooks in data["hooks"].values()):
-                raise ValueError(f"invalid hook metadata: {name}")
             return {
                 "prefix": prefix,
-                "expanded": data["expanded"],
-                "raw": data["raw"],
-                "hooks": data["hooks"],
+                "expanded": expanded,
+                "raw": raw,
+                "hooks": hooks,
                 "definitions": definitions,
             }
 
@@ -768,8 +775,8 @@ class PackageCollector:
         dependency_metadata: dict[str, dict[str, object]] = {}
 
         def collect_package(name: str) -> Package:
-            data = read_recipe(name)
-            info = records[name]
+            info = records.pop(name)
+            data = read_recipe(name, info)
             recipe = cls.input_path(info["package_dir"], external, board, source)
             if not recipe.is_dir():
                 raise ValueError(f"package_dir is not a directory: {recipe}")
@@ -938,6 +945,7 @@ class PackageInvalidator:
             or not _SHA256_RE.fullmatch(snapshot["infrastructure"])
             or not isinstance(snapshot.get("external_mk"), str)
             or not isinstance(snapshot.get("packages"), dict)
+            or not snapshot["packages"]
         ):
             raise ValueError("invalid package state snapshot")
         for name, package in snapshot["packages"].items():
