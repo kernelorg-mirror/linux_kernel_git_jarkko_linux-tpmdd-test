@@ -29,10 +29,12 @@ Both commands build Core. Set `TPMDD_GNOME=1` to build the GNOME variant:
 The GNOME variant runs GNOME Shell 50 on Wayland with Mutter, GDM, Xwayland,
 Mesa, GLVND, PipeWire and the GNOME and GTK desktop portals.
 
-GNOME live media ship with the same 18 Flatpak apps as Puu OS, including
-Ptyxis, Flatseal and Epiphany. `puu-install` copies the Flatpak store from the
-live system. The OCI archive includes Flatpak and the Flathub remote but not
-the store.
+The GNOME, NVIDIA and Flatpak packaging is adapted from
+[Puu OS](https://github.com/puu-os/bootc).
+
+GNOME live media ship with 18 Flatpak apps, including Ptyxis, Flatseal and
+Epiphany. `puu-install` copies the Flatpak store from the live system.
+The OCI archive includes Flatpak and the Flathub remote but not the store.
 
 Direct GNOME builds require `flatpak` on the host. The first build downloads
 apps and runtimes from Flathub. Later builds reuse a snapshot for each
