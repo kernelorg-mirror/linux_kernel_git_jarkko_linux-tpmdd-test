@@ -13,9 +13,6 @@ command=$1
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export -n TPMDD_COSIGN_KEY_CMD TPMDD_PASSWORD_CMD
-if [[ "${command}" == build ]]; then
-  . scripts/cosign.sh
-fi
 
 board=${TPMDD_BOARD:?TPMDD_BOARD is required}
 : "${BOARD_DIR:?BOARD_DIR is required}"
@@ -152,6 +149,7 @@ prepare_packages() {
   IFS=$'\t' read -r goarch skopeo_dir <<< "${metadata}"
 }
 
+. scripts/cosign.sh
 signing_dir=
 private_keys=()
 public_keys=()

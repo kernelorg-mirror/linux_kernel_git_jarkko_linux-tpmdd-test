@@ -6,7 +6,8 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-. scripts/cosign.sh
+: "${TPMDD_COSIGN_KEY_CMD?Set TPMDD_COSIGN_KEY_CMD (empty for unsigned builds)}"
+export -n TPMDD_COSIGN_KEY_CMD TPMDD_PASSWORD_CMD
 
 container=${TPMDD_CONTAINER:-docker}
 limits=(
@@ -30,6 +31,9 @@ for volume in tpmdd-build tpmdd-cache; do
     "${container}" volume create "${volume}" >/dev/null
 done
 
+"${container}" build "${build_args[@]}" .
+. scripts/cosign.sh
+
 run_args=(--env OUTPUT_DIR=/build)
 if [[ -n "${secrets_dir}" ]]; then
   run_args+=(--volume "${secrets_dir}/keys:/run/tpmdd-signing/keys:ro"
@@ -50,8 +54,6 @@ for var in SDK_BUILDER_ID SDK_HOST_CFLAGS SOURCE_DATE_EPOCH; do
     run_args+=(--env "$var")
   fi
 done
-
-"${container}" build "${build_args[@]}" .
 
 "${container}" run \
   -d \
