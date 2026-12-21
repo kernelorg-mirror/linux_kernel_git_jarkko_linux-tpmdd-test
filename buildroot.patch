@@ -226,10 +226,9 @@ index d4645c5..c1e23be 100644
 +# Hash for license file
  sha256  b7993225104d90ddd8024fd838faf300bea5e83d91203eab98e29512acebd69c  COPYING
 diff --git a/package/libostree/libostree.mk b/package/libostree/libostree.mk
-index a737dc0..6bb8eab 100644
 --- a/package/libostree/libostree.mk
 +++ b/package/libostree/libostree.mk
-@@ -4,24 +4,49 @@
+@@ -4,24 +4,55 @@
  #
  ################################################################################
  
@@ -272,7 +271,6 @@ index a737dc0..6bb8eab 100644
 +	--with-libmount \
 +	--with-libsystemd \
 +	--disable-rofiles-fuse \
-+	--without-soup3 \
 +	--without-dracut \
  	--disable-gtk-doc \
  	--disable-gtk-doc-html \
@@ -280,10 +278,17 @@ index a737dc0..6bb8eab 100644
 -	--disable-man
 +	--disable-man \
 +	--disable-otmpfile
++
++ifeq ($(BR2_PACKAGE_LIBSOUP3),y)
++LIBOSTREE_DEPENDENCIES += libsoup3
++LIBOSTREE_CONF_OPTS += --with-soup3
++else
++LIBOSTREE_CONF_OPTS += --without-soup3
++endif
  
  ifeq ($(BR2_PACKAGE_GOBJECT_INTROSPECTION),y)
  LIBOSTREE_DEPENDENCIES += gobject-introspection
-@@ -31,48 +56,6 @@ else
+@@ -31,48 +62,6 @@ else
  LIBOSTREE_CONF_OPTS += --disable-introspection
  endif
  
