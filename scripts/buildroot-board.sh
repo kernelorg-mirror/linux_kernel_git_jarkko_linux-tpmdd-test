@@ -34,6 +34,11 @@ board=${TPMDD_BOARD:?TPMDD_BOARD is required}
 SDK_INSTALL_STAMP="${SDK_INSTALL_DIR}/.archive-sha256"
 : "${CCACHE_DIR:?CCACHE_DIR is required}"
 : "${SOURCE_DATE_EPOCH:?SOURCE_DATE_EPOCH is required}"
+sdk_digest=$(<"${SDK_INSTALL_STAMP}")
+if [[ ! ${sdk_digest} =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Invalid SDK digest in ${SDK_INSTALL_STAMP}" >&2
+  exit 1
+fi
 
 force=${TPMDD_FORCE:-0}
 [[ "${force}" == 0 || "${force}" == 1 ]] || {
@@ -66,7 +71,7 @@ make_args=(
   -j"${BUILDROOT_JOBS}" -C "${BUILDROOT_SRC_DIR}"
   O="${BOARD_DIR}" BR2_EXTERNAL="${PWD}/br2-external" BR2_CCACHE_DIR="${CCACHE_DIR}"
   BR2_DL_DIR="${BUILDROOT_DL_DIR}" SDK_INSTALL_DIR="${SDK_INSTALL_DIR}"
-  SDK_ARCHIVE_SHA256="$(<"${SDK_INSTALL_STAMP}")"
+  SDK_ARCHIVE_SHA256="${sdk_digest}"
   TPMDD_VERSION="${TPMDD_VERSION}" TPMDD_OVERLAY_DIR="${overlays}"
   TPMDD_LINUX_DIR="${PWD}/linux"
   SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}"
