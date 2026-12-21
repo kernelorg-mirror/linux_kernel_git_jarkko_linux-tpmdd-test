@@ -469,6 +469,22 @@ diff --git a/package/polkit/polkit.mk b/package/polkit/polkit.mk
 +else
 +POLKIT_CONF_OPTS += -Dsession_tracking=ConsoleKit
 +endif
+diff --git a/package/python-gobject/python-gobject.mk b/package/python-gobject/python-gobject.mk
+--- a/package/python-gobject/python-gobject.mk
++++ b/package/python-gobject/python-gobject.mk
+@@ -31,0 +32,10 @@
++HOST_PYTHON_GOBJECT_DEPENDENCIES = \
++	host-gobject-introspection \
++	host-libglib2 \
++	host-pkgconf \
++	host-python3
++
++HOST_PYTHON_GOBJECT_CONF_OPTS = \
++	-Dpycairo=disabled \
++	-Dtests=false
++
+@@ -32,0 +43 @@
++$(eval $(host-meson-package))
 diff --git a/package/systemd/systemd.hash b/package/systemd/systemd.hash
 index 2bc539d..4341a48 100644
 --- a/package/systemd/systemd.hash
