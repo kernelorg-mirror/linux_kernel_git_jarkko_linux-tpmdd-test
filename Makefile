@@ -44,9 +44,9 @@ BUILDROOT_PATCH_LOCK		:= $(OUTPUT_DIR_ABS)/.locks/$(board_output).patch
 BUILDROOT_PATCH_STAMP		:= $(STAMP_DIR)/$(BUILDROOT_VERSION)/$(BUILDROOT_HASH)/$(BUILDROOT_PATCH_KEY)/patch
 
 # Board toolchain selection
-BOARDS				:= $(patsubst configs/%_defconfig,%,$(wildcard configs/*_defconfig))
+override BOARDS			:= $(patsubst configs/%_defconfig,%,$(wildcard configs/*_defconfig))
 ifdef TPMDD_BOARD
-ifeq ($(wildcard configs/$(TPMDD_BOARD)_defconfig),)
+ifneq ($(firstword $(filter $(BOARDS),$(TPMDD_BOARD))),$(TPMDD_BOARD))
 $(error unknown TPMDD_BOARD=$(TPMDD_BOARD); see `make list`)
 endif
 board_config := $(file < configs/$(TPMDD_BOARD)_defconfig)
