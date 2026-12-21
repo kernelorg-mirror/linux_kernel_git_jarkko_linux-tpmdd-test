@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) Opinsys Oy 2026
+
+config BR2_PACKAGE_DCONF
+	bool "dconf"
+	select BR2_PACKAGE_LIBGLIB2
+	help
+	  Low-level configuration system used by GNOME for application
+	  preferences. Provides the dconf D-Bus service plus a `dconf`
+	  CLI for compiling/reading the binary settings database.
+
+	  https://gitlab.gnome.org/GNOME/dconf
