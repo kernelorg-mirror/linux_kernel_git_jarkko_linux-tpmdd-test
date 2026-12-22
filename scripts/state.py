@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 
 _OCI_DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
+_MAX_STATE_BYTES = 1024 * 1024
 
 
 class BuildState:
@@ -218,8 +219,15 @@ class BuildState:
         metadata_outputs: Sequence[str],
     ) -> bool:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+            with path.open("rb") as stream:
+                size = os.fstat(stream.fileno()).st_size
+                if size > _MAX_STATE_BYTES:
+                    return False
+                raw = stream.read(size + 1)
+            if len(raw) != size:
+                return False
+            data = json.loads(raw.decode("utf-8"))
+        except (FileNotFoundError, ValueError, RecursionError):
             return False
         if (
             not isinstance(data, dict)
