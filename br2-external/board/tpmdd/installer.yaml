@@ -4,12 +4,13 @@ branding:
 partitions:
   efi: 1G
   rootMin: 8G
-  home: 4G
+  rootFs: ext4
+  home: null
 
 labels:
   root: tpmdd-root
   swap: tpmdd-swap
-  home: tpmdd-home
+
 identity:
   keymap: us
   locale: en_US.UTF-8

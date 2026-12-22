@@ -15,6 +15,16 @@ images allow passwordless login and `sudo` for `tpmdd`.
 
 Build targets: `make help`. Signing and publishing: [RELEASING.md].
 
+## Installed disk layout
+
+| Partition | Filesystem | Purpose                                |
+| --------- | ---------- | -------------------------------------- |
+| 1         | FAT32      | `/boot` (1 GiB)                        |
+| 2         | ext4       | Root (remaining space, at least 8 GiB) |
+| 3         | swap       | Hibernation (optional)                 |
+
+Homes are stored in `/var/home` and use fscrypt v2.
+
 ## Kernel selftests
 
 [tpmdd_test.sh] runs the `tpm2` kselftests as root. It also runs
