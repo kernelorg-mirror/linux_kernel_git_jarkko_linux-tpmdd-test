@@ -31,10 +31,14 @@ for volume in tpmdd-build tpmdd-cache; do
     "${container}" volume create "${volume}" >/dev/null
 done
 
+sdk_cache=${SDK_CACHE_DIR:-${HOME}/.cache/br2-sdk}
+mkdir -p -- "${sdk_cache}"
+sdk_cache=$(realpath -- "${sdk_cache}")
+run_args=(--env OUTPUT_DIR=/build --env SDK_CACHE_DIR=/br2-sdk-cache
+  --mount "type=bind,src=${sdk_cache},dst=/br2-sdk-cache")
+
 "${container}" build "${build_args[@]}" .
 . scripts/cosign.sh
-
-run_args=(--env OUTPUT_DIR=/build)
 if [[ -n "${secrets_dir}" ]]; then
   run_args+=(--volume "${secrets_dir}/keys:/run/tpmdd-signing/keys:ro"
     --volume "${secrets_dir}/passphrase:/run/tpmdd-signing/passphrase:ro"
